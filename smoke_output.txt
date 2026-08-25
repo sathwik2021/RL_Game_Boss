@@ -1,0 +1,66 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1781348656.395761    2344 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1781348660.323674    2344 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+SMOKE TEST — 1000 steps, 2 envs.
+============================================================
+Phase 7 — Boss training in BossFightParallelEnv
+============================================================
+Device   : CUDA (NVIDIA GeForce RTX 3050 6GB Laptop GPU, 6.4GB)
+PyTorch  : 2.5.1
+
+Using cuda device
+Parallel envs    : 2
+Rollout buffer   : 4,096 steps
+Total timesteps  : 1,000
+Boss obs size    : 144  (+3 disarm vs Phase 6)
+Action masking   : ACTIVE (MaskablePPO)
+Curriculum       : 2->3->4->5 players (every 400k steps)
+Entropy          : 0.05 -> 0.01 linear
+LR               : 3e-4 -> 1e-4 linear
+TensorBoard      : tensorboard --logdir ./logs/phase7/
+Fixed-seed eval  : 5 comps × 4 eps, every ~10,000 steps
+
+Logging to ./logs/phase7/MaskablePPO_8
+
+[FixedSeedEval] step=0  mean=-43.4 ± 2.7
+  2T3M=-45.0 | 3T2S=-43.2 | 1T2S2M=-41.0 | 3T1S1M=-44.9 | 1T4M=-43.1
+Eval num_timesteps=2000, episode_reward=-41.26 +/- 1.37
+Episode length: 21.70 +/- 8.03
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 21.7     |
+|    mean_reward     | -41.3    |
+| fixed_eval/        |          |
+|    comp_0_mean     | -45      |
+|    comp_1_mean     | -43.2    |
+|    comp_2_mean     | -41      |
+|    comp_3_mean     | -44.9    |
+|    comp_4_mean     | -43.1    |
+|    mean_reward     | -43.4    |
+|    std_reward      | 2.69     |
+| time/              |          |
+|    total_timesteps | 2000     |
+---------------------------------
+New best mean reward!
+Eval num_timesteps=4000, episode_reward=-42.60 +/- 2.51
+Episode length: 22.85 +/- 8.65
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.9     |
+|    mean_reward     | -42.6    |
+| time/              |          |
+|    total_timesteps | 4000     |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 20.4     |
+|    ep_rew_mean     | -31.7    |
+| time/              |          |
+|    fps             | 136      |
+|    iterations      | 1        |
+|    time_elapsed    | 30       |
+|    total_timesteps | 4096     |
+---------------------------------
+
+Model saved -> ./models/phase7/final_model.zip

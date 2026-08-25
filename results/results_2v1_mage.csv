@@ -1,0 +1,8 @@
+archetypes,role_key,scale,scan_wr,confirm_wr,status,source,note
+"mage,tank","(<PlayerRole.TANK: 0>, <PlayerRole.MAGE: 2>)",0.58193,,0.4593333333333333,OFF_TARGET_RECHECK,MEASURED,
+"mage,swordsman","(<PlayerRole.SWORDSMAN: 1>, <PlayerRole.MAGE: 2>)",0.70175,,0.42,LOCKED,MEASURED,
+"mage,mage","(<PlayerRole.MAGE: 2>, <PlayerRole.MAGE: 2>)",0.58332,,0.748,ACCEPTED_OFF_TARGET_CLIFF,MEASURED,"ACCEPTED per project precedent for cliff-adjacent pairs with no stable band. Sub-refine narrowed the transition to a 0.001-wide scale window (0.583->0.584) showing a ~60pp WR swing (77.3%->17.3%) before hitting the minimum step size -- steeper than any other composition measured so far, consistent with a genuine boss-mechanic discontinuity rather than a resolvable cliff."
+"archer,mage","(<PlayerRole.SWORDSMAN: 1>, <PlayerRole.MAGE: 2>)",0.70175,,0.42,LOCKED,COPIED,
+"knight_spear,mage","(<PlayerRole.SWORDSMAN: 1>, <PlayerRole.MAGE: 2>)",0.70175,,0.42,LOCKED,COPIED,
+"knight_sword,mage","(<PlayerRole.SWORDSMAN: 1>, <PlayerRole.MAGE: 2>)",0.70175,,0.42,LOCKED,COPIED,
+"mage,priest","(<PlayerRole.TANK: 0>, <PlayerRole.MAGE: 2>)",0.58193,,0.4593333333333333,OFF_TARGET_RECHECK,COPIED,

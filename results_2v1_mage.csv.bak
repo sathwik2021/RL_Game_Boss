@@ -1,0 +1,8 @@
+archetypes,role_key,scale,scan_wr,confirm_wr,status,source
+"mage,tank","(<PlayerRole.TANK: 0>, <PlayerRole.MAGE: 2>)",0.58193,,0.4593333333333333,OFF_TARGET_RECHECK,MEASURED
+"mage,swordsman","(<PlayerRole.SWORDSMAN: 1>, <PlayerRole.MAGE: 2>)",0.70175,,0.42,LOCKED,MEASURED
+"mage,mage","(<PlayerRole.MAGE: 2>, <PlayerRole.MAGE: 2>)",0.58332,,0.748,OFF_TARGET_RECHECK,MEASURED
+"archer,mage","(<PlayerRole.SWORDSMAN: 1>, <PlayerRole.MAGE: 2>)",0.70175,,0.42,LOCKED,COPIED
+"knight_spear,mage","(<PlayerRole.SWORDSMAN: 1>, <PlayerRole.MAGE: 2>)",0.70175,,0.42,LOCKED,COPIED
+"knight_sword,mage","(<PlayerRole.SWORDSMAN: 1>, <PlayerRole.MAGE: 2>)",0.70175,,0.42,LOCKED,COPIED
+"mage,priest","(<PlayerRole.TANK: 0>, <PlayerRole.MAGE: 2>)",0.58193,,0.4593333333333333,OFF_TARGET_RECHECK,COPIED

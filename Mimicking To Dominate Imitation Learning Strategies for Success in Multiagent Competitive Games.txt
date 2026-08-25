@@ -1,0 +1,64 @@
+Paper Identity
+Title: Mimicking To Dominate: Imitation Learning Strategies for Success in Multiagent Competitive Games
+Authors: Viet The Bui, Tien Mai (Singapore Management University); Thanh H. Nguyen (University of Oregon)
+ArXiv: 2308.10188v1, submitted 20 Aug 2023
+Problem
+MARL competitive games: non-stationary dynamics driven by environment and opponent strategies. Existing methods suffer slow convergence and instability. Opponents' actions hidden; each ally observes only local neighborhood. All prior IL methods (BC, GAIL, IQ-Learn, Multi-agent GAIL) assume opponent actions observable — none apply directly to this setting.
+Contributions
+
+New multi-agent IL model predicting opponents' next states (not actions) from local state-only observations
+New MARL algorithm IMAX-PPO integrating IL model into MAPPO as one unified training process
+Theoretical bounds on how changing ally policies affect IL stability (discrete and continuous state spaces)
+Experiments on SMACv2, GRF, Gold Miner — consistently outperforms MAPPO and QMIX
+
+Key Distinctions from Prior Work
+vs. all prior IL: prior methods assume observable actions; IMAX-PPO works with hidden actions and local state-only observations; prior work treats IL separately from policy training, IMAX-PPO unifies both.
+vs. MAPPO: MAPPO tunes PPO hyperparameters for MARL; IMAX-PPO adds opponent next-state prediction as augmented input to policy.
+Problem Formulation
+Markov game tuple: {S, Nα, Ne, Aα, Ae, P, R}. Allied agents act under CTDE. Enemy policies fixed → treated as part of environment dynamics. Objective: maximize expected joint reward for allies. Each ally i observes own state + neighboring ally states + neighboring enemy states; neighborhood changes over time.
+Opponent Behavior as Multi-Agent IL
+Reformulate as IL: introduce enemy policy Πe(S′|S, Aα) = probability of reaching S′ from S given ally action Aα. Next state S′ treated as the "action" of enemies. Apply maximum-entropy inverse RL framework.
+Soft and inverse soft Bellman operators (modified from IQ-Learn):
+
+BΠ,Re Qe(S′|S, Aα) = Re(S′|S, Aα) + γVeΠ(S′)
+TΠ Qe(S′|S, Aα) = Qe(S′|S, Aα) − γVeΠ(S′)
+
+Key difference from original IQ-Learn: actions coincide with next states, so no expectation over future returns in Bellman operators.
+Proposition 1: Reward learning problem equivalent to Q-learning problem via J(Π, Q*) = L(Π, Re).
+Proposition 2: J(Π, Qe) = E[(Qe − γVeΠ)] + (1−γ)E[VeΠ(S0)].
+Proposition 3: maxQe minΠ J equivalent to maxQe J(ΠQ, Qe) where ΠQ(S′|S,Aα) = softmax(Qe). J(ΠQ, Qe) concave in Qe.
+Theoretical Stability
+Propositions 5 & 6 bound how much IL objective changes when ally policy changes.
+Proposition 5 (discrete S): |Φ(Πα|Qe) − Φ(Π̃α|Qe)| ≤ [(γ+1+(1−γ)³)/((1−γ)²) · Q̄ + (1+(1−γ)³)/((1−γ)²) · ln|S|] · √(2ln2·ε), where ε = maxS KL(Πα(·|S) ∥ Π̃α(·|S)), Q̄ = max Qe.
+Proposition 6 (continuous S): same bound structure, replacing ln|S| with −H where H = inf entropy of actor policy Π.
+Corollary 7: |max Φ(Πα) − max Φ(Π̃α)| ≤ O(√ε) in both cases. If ally policy converges, IL policy converges. If KL(Πα ∥ Π̃α) ≤ ε, IL expected return within O(√ε) of target.
+IMAX-PPO Algorithm
+Build shared policy network Π̂eψπ and Q network Q̂eψQ. IL objective (local observations):
+J(Π̂eψπ, Q̂eψQ) = Σi∈Nα E[Q̂e(Se,next_i | oαi, aαi) − γVeΠ(Se,next_i)] + (1−γ)E[VeΠ(Se0_i)]
+Q network maximizes J; policy Π̂e updated via SAC-style actor update. Predicted next states {Se,next_i} fed as additional input to ally actor Παθ(aαi | oαi, Se,next_i). Centralized value network Vαθv(S) updated as in MAPPO.
+Actor loss: Lα(θ) = Σi∈Nα E[min{ri(θ)Â, clip(ri(θ), 1−ε, 1+ε)Â}] where ri(θ) = Παθ(aαi|oαi,Se,next_i) / Παθold(aαi|oαi,Se,next_i). Critic loss: clipped value loss identical to MAPPO.
+Algorithm 1 steps per iteration:
+
+ψQ += κeQ · ∇ψQ[J(ψQ)]
+ψπ -= κeπ · ∇ψπ E[VeΠ(Se,next_i)]
+θ += καπ · ∇θLα(θ)
+θv -= καV · ∇θv Φα(θv)
+
+Experimental Setup
+Baselines: MAPPO, QMIX. Each result averaged over 32 evaluation rounds. Environments: SMACv2 (15 sub-tasks, 5–20 agents), GRF (3 sub-tasks), Gold Miner (3 sub-tasks). Architecture: GRU-based actor and critic with LayerNorm; orthogonal weight initialization. Hyperparameters: lr = 5e-4 (SMACv2/GRF), 2e-4 (Miner); clip range = 0.2; γ = 0.99; λ(GAE) = 0.95; mini epochs = 5; entropy coeff = 0.01 (SMACv2/Miner), 0.0 (GRF); total steps = 10M (SMACv2), 0.5M (GRF), 2M (Miner). Training: 4–7 days per sub-task on GPU HPC. Workers: 8 (SMACv2/GRF), 32 (Miner). Mini steps = 1024; mini batch = 1; epsilon = 1e-5; value coefficient = 0.5; max gradient norm = 10.0.
+Results: SMACv2 (all 15 tasks)
+Protoss (all 5 scenarios):
+ScenarioMAPPOQMIXIMAX-PPOprotoss_5_vs_556.15%69.30%78.52%protoss_10_vs_1056.81%69.58%82.27%protoss_10_vs_1115.33%41.75%49.44%protoss_20_vs_2039.66%71.78%82.17%protoss_20_vs_234.42%15.40%22.55%Average34.48%53.56%62.99%
+Terran (all 5 scenarios):
+ScenarioMAPPOQMIXIMAX-PPOterran_5_vs_547.86%61.33%75.67%terran_10_vs_1056.94%67.47%82.97%terran_10_vs_1126.24%41.39%57.11%terran_20_vs_2053.71%55.95%70.16%terran_20_vs_239.31%8.62%19.48%Average38.81%46.95%61.08%
+Zerg (all 5 scenarios):
+ScenarioMAPPOQMIXIMAX-PPOzerg_5_vs_545.25%37.22%49.78%zerg_10_vs_1037.93%37.94%55.62%zerg_10_vs_1127.27%24.58%36.90%zerg_20_vs_2034.81%30.58%43.03%zerg_20_vs_2318.30%9.64%22.07%Average32.71%27.99%41.48%
+IMAX-PPO consistently outperforms both baselines; achieves higher win rates at earlier training steps.
+Results: GRF (3 tasks)
+ScenarioMAPPOQMIXIMAX-PPOacademy_3_vs_188.03%8.12%99.98%counterattack_easy87.76%15.98%96.52%counterattack_hard77.38%3.22%99.64%Average84.39%9.11%98.71%
+QMIX collapses on GRF. IMAX-PPO near-perfect across all three tasks.
+Results: Gold Miner (3 tasks)
+ScenarioMAPPOQMIXIMAX-PPOeasy_2_vs_250.85%56.65%61.52%medium_2_vs_242.07%47.85%55.80%hard_2_vs_235.30%41.24%50.86%Average42.74%48.58%56.06%
+Hard task enemies are 1st- and 2nd-place competition teams. IMAX-PPO exceeds 50% win rate.
+Limitations and Future Work
+Critical assumption: enemy policies fixed during training. If violated, IL process becomes unstable and convergence slows. Future work: adaptive multi-agent IL for non-stationary opponents.

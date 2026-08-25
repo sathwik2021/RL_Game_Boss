@@ -1,0 +1,28 @@
+*.pyc
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+.venv/
+venv/
+
+# Logs
+logs/
+*.log
+training_log*.txt
+*_run_log.txt
+smoke_log.txt
+
+# Trained models
+models/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Large PDF research papers
+*.pdf

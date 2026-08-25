@@ -1,0 +1,69 @@
+Paper Identity
+Title: Opponent Modeling in Deep Reinforcement Learning
+Authors: He He, Jordan Boyd-Graber, Kevin Kwok, Hal Daumé III (University of Maryland, University of Colorado Boulder, MIT)
+Venue: ICML 2016. ArXiv: 1609.05559v1, 18 Sep 2016.
+Code: https://github.com/hhexiy/opponent
+Problem
+Multi-agent settings: secondary agents adapt strategies, making environment non-stationary. Treating opponents as part of the world slows response to adaptive opponents (Uther & Veloso, 2003) because behavior change is masked by world dynamics. Prior work (Billings 1998, Southey 2005, Ganzfried 2011) mostly poker-specific, requires domain knowledge. No general opponent modeling framework exists for RL.
+Contributions
+
+DRON (Deep Reinforcement Opponent Network): jointly models Q·|πo and πo without explicit opponent prediction
+Two architectures: DRON-concat (concatenation) and DRON-MoE (Mixture-of-Experts)
+Multitask extension: adds explicit supervision on opponent parameters when available
+DQN agents that learn effectively in multi-agent settings with unknown opponents
+Evaluated on soccer and quiz bowl; outperforms DQN and variants
+
+Background: Deep Q-Learning
+Standard MDP: agent takes action a in state s, receives reward r, transitions to s′. Goal: maximize E[Σ γt rt], γ ∈ [0,1]. DQN (Mnih et al. 2015): approximates Q* with neural net using experience replay. Loss at iteration i:
+Li(θi) = E(s,a,s′,r)~U(M) [ (r + γ maxa′ Q(s′,a′; θi−1) − Q(s,a; θi))² ]
+Q-Learning with Opponents
+Joint action space: AM = A1 × ... × An. Primary agent action a; secondary joint action o. Transition: TM(s,a,o,s′). Reward: RM(s,a,o,s′). If πo stationary → reduces to single-agent MDP; standard Q-learning suffices. If πo non-stationary, optimal Q defined relative to joint opponent policy:
+Qπ|πo(st,at) = Σot πot(ot|st) Σst+1 T(st,at,ot,st+1) [R(·) + γ Eat+1[Qπ|πo(st+1,at+1)]]
+DRON Architecture
+Two modules: NQ (policy/Q-value network), No (opponent network learning representation of πo).
+DRON-concat: extract features φs (state) and φo (opponent); embed separately into hs and ho; concatenate → jointly predict Q-value. Single Q-network requires discriminative opponent representation. Unlike MoE, ignores the interaction between world and opponent behavior.
+DRON-MoE: models Q as expectation over opponent actions Σot πot(ot|st) Qπ(st,at,ot). K expert networks each predict Q from hs:
+
+Qi(hs,·) = f(Wsi·hs + bsi)
+Gating network based on ho: w = softmax(f(Wo·ho + bo))
+Q(st,at;θ) = Σi wi·Qi(hs,at)
+
+Each expert captures one opponent strategy type. Explicitly encodes that Q-distributions differ by φo.
+Multitask DRON: adds supervision signal yo (opponent action or strategy type) to No. Learns shared ho used by both Q-learning and opponent prediction. Advantage over explicit modeling: uses high-level knowledge while robust to insufficient opponent data and Q-value modeling error.
+Experimental Setup
+Both tasks: two-player, opponent has mixed strategies requiring different counter-strategies. Training config: γ=0.9, AdaGrad lr=0.0005, mini-batch 64, ε-greedy starting 0.3 decaying to 0.1 over 500k steps, 50 epochs. Cross entropy loss for multitask learning.
+Soccer Task
+6×9 grid, two players A and B, five actions (N/S/W/E/stand). Ball possession lost on collision. Score = 1 if ball reaches opponent goal; tie if no goal within 100 steps. Opponent: two-mode rule-based agent. Offensive mode: wins 99.86% vs. random agent, avg episode length 10.46. Defensive mode: wins 31.80%, ties 58.40%, avg episode length 81.70. Randomly switches modes each game.
+Input: 1×15 vector (coordinates, axis limits, goal positions, ball possession). Opponent features: frequencies of observed moves, most recent move/action, frequency of ball loss. Baselines: DQN-world (2 hidden layers, 50 units each). DRON opponent network: 50 hidden units. Multitask signals: +action (opponent action in current state), +type (opponent mode).
+Results (Table 1, all models):
+ModelMax RMean RDRON-concat0.6820.660DRON-concat +action0.695*0.672DRON-concat +type0.690*0.669DRON-MoE0.699*0.675DRON-MoE +action0.697*0.664DRON-MoE +type0.686*0.672DQN-world0.6640.616
+*p<0.05 two-tailed pairwise t-test vs. DQN-world. DRON models also show lower variance. Multitasking improves DRON-concat but not DRON-MoE — supervision signal may not align with opponent classification learned from Q-values.
+Per-opponent analysis (Table 2, all models):
+Modelvs. Offensivevs. DefensiveDQN O-only (upper bound)0.897-0.272DQN D-only (upper bound)-0.2720.504DQN-world0.8110.498DRON-concat0.8750.493DRON-MoE0.8700.486
+DRON achieves rewards close to both upper bounds simultaneously. DQN-world confused by defensive behavior, sacrificing offensive performance. Number of experts K=2,3,4: no significant difference; DRON-MoE consistently beats DQN across all K.
+Quiz Bowl Task
+Trivia game (Protobowl). Questions read sequentially from obscure to obvious clues. Correct buzz = +10, incorrect = −5. Agent must model speed-accuracy tradeoff and adapt buzz timing to opponent.
+Content model: GRU recurrent network; incremental text classification. Outputs distribution over 1045 answers at each word. Accuracy improves with more words revealed.
+Buzzing model: RL policy. State = words revealed + belief vector (1×1045 log-probability over answers) + previous-step belief vector + words seen + wrong-buzz flag. Actions: buzz or wait. Episode ends when one player buzzes correctly.
+Opponent features: number of questions answered, average buzz position, error rate. DQN-self: γ=0, no opponent interaction; safe strategy. DQN-world: 128 hidden units × 2 layers. DRON opponent network: 10 hidden units.
+Data: Protobowl + Boyd-Graber et al. (2012). After filtering (<5 answers, <20 questions played): 1045 answers, 37.7k questions, 3610 users. Two clusters: aggressive (buzz early, variable accuracy) and cautious (buzz late, higher accuracy). Multitask: (a) predict opponent buzz position — ground truth min(1, t/buzz_position), MSE loss; (b) predict opponent type — 4 groups by % question revealed at buzz.
+Results (Table 3, all models, left column):
+ModelAvg R+action+typeDRON-concat1.041.34*1.25DRON-MoE1.29*1.001.29*DQN-world0.95——DQN-self0.80——
+*p<0.05 vs. other DRON variant (horizontal); bold = significant vs. DQN baselines (vertical).
+Per-opponent-type breakdown (basic models, Table 3, right column):
+Model0–25% R (4.8k)25–50% R (18k)50–75% R (0.7k)75–100% R (1.3k)DRON-concat-0.861.65-1.350.81DRON-MoE-0.461.92-1.440.56DQN-world-0.721.67-2.33-1.01DQN-self-0.461.48-2.76-1.97
+DRON models exploit cautious (late-buzzing) players while holding performance against aggressive players. DQN-world biased toward majority (Type 2, 25–50%). DRON-MoE matches DQN-self against Type 1. K=3 experts optimal for quiz bowl. Type supervision (+type) helps, especially at K=4 where number of experts matches number of types. Action supervision (+action) does not help.
+Relation to Prior Work
+vs. explicit opponent modeling (Uther & Veloso 2003, Ganzfried & Sandholm 2011, Billings 1998): builds separate model to predict opponent parameters; needs many examples; unclear how to incorporate predictions robustly into policy; application-specific. DRON avoids the incorporation problem by learning representation jointly with Q-values.
+vs. implicit opponent modeling (Rubin & Watson 2011, Bard et al. 2013): portfolio of strategies built offline, selected online via multi-arm bandit. DRON differs: no online/offline split; jointly learns strategies and selector in probabilistic end-to-end manner. Offline construction can be mimicked by initializing DRON experts with separately pre-trained DQNs.
+vs. Lockett et al. (2007): architecture similar to DRON-concat but learns mixture weights over pre-specified cardinal opponents rather than a hidden representation, and operates without RL — not suitable for complex problems.
+vs. Davidson (1999): MLP classifier predicting opponent actions from game logs; standalone, not joint with policy learning.
+vs. Foerster et al. (2016): deep recurrent Q-networks for multi-agent coordination with parameter sharing. DRON differs: controls only one agent; opponent policy space unknown.
+Future Directions
+
+Deep MoE (Eigen et al. 2014) + hierarchical RL for strategy hierarchies in complex domains (e.g., online strategy games)
+Replace hand-crafted opponent features with raw opponent actions fed into RNN
+Online algorithms for fast-changing opponents balancing exploitation and exploration
+
+Funding
+NSF grants IIS-1320538 (He/Daumé), CCF-1409287 and NCSE-1422492 (Boyd-Graber).

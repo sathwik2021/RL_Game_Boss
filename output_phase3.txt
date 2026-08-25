@@ -1,0 +1,33 @@
+C:\Users\peech\AppData\Roaming\Python\Python314\site-packages\gymnasium\utils\env_checker.py:434: UserWarning: [33mWARN: Not able to test alternative render modes due to the environment not having a spec. Try instantiating the environment through `gymnasium.make`[0m
+  logger.warn(
+============================================================
+Phase 3 v6 — Validation
+============================================================
+
+[1] Running check_env()...
+    PASSED.
+
+[2] Testing OBS_SIZE=77 (Council Phase 4: +5 recency values)...
+    PASSED — obs.shape=(77,)
+
+[2b] Testing BOSS_MAX_HP=500...
+    BOSS_MAX_HP=500.0, obs[OBS_BOSS_HP]=1.0. PASSED.
+
+[2c] Testing OBS_TARGET_IDX normalisation uses hard cap (v4 fix)...
+    target_idx=1 with MAX_PLAYERS=2: obs=0.250 (correct=0.250). PASSED.
+
+[3] Testing sentinel last_action=-1...
+    PASSED — one-hot on reset all zeros.
+
+[4] Testing one-hot encoding for all 16 actions...
+Traceback (most recent call last):
+  File "C:\Users\peech\Documents\RL game boss\boss_env_phase3.py", line 1703, in <module>
+    run_validation()
+    ~~~~~~~~~~~~~~^^
+  File "C:\Users\peech\Documents\RL game boss\boss_env_phase3.py", line 1093, in run_validation
+    print(f"    {act.name:<20} \u2192 OK")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Python314\Lib\encodings\cp1252.py", line 19, in encode
+    return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+           ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'charmap' codec can't encode character '\u2192' in position 25: character maps to <undefined>

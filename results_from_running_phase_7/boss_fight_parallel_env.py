@@ -1,0 +1,651 @@
+"""
+boss_fight_parallel_env.py  —  Phase 7 scaffold
+================================================
+PettingZoo ParallelEnv wrapping boss_env_phase6.BossEnv.
+
+ARCHITECTURE REALITY
+====================
+BossEnv (boss_env_phase6.py) is a single-agent gym.Env:
+  - RL agent  = boss  (action: int, Discrete(20))
+  - 1-5 party = scripted AIs  (PlayerRole: TANK/SWORDSMAN/MAGE)
+  - BossEnv.step(action: int) runs full game tick incl. scripted players
+
+Phase 7 goal: replace scripted players with RL agents.
+This wrapper is the bridge.
+
+  boss     — fully wired. Action from dict → BossEnv.step(int).
+  player_* — actions received and STORED but NOT applied yet.
+             Scripted AI still controls players inside BossEnv.step().
+             TODO Phase 7: hook _process_party_actions() or refactor
+             BossEnv into a proper multi-agent game state.
+
+ENGINE GAP
+==========
+design doc has 7 archetypes; BossEnv only has TANK/SWORDSMAN/MAGE.
+Novel archetypes map to closest engine role for the scripted AI.
+RL policy still sees the correct (larger) action space per archetype.
+
+OBSERVATION LAYOUT  (boss agent — 141 floats, float32)
+=======================================================
+Identical to Phase 6 _get_obs(). All Phase 6 signals preserved:
+  [0]       boss_hp_norm
+  [1]       boss_phase_norm
+  [2:4]     boss_x, boss_y (no z — 2D)
+  [4]       target_idx_norm
+  [5:50]    5 × 9 player slots (x,y,hp,role×3,dist,rel_dx,rel_dy)
+  [50:70]   last_action one-hot (20 actions)
+  [70]      attack_cooldown_norm
+  [71:76]   threat × 5
+  [76:81]   recency × 5
+  [81]      dodge_cd_norm
+  [82]      block_active_norm
+  [83]      parry_window_norm
+  [84]      stamina_norm
+  [85]      phase_progress
+  [86]      in_range_norm
+  [87:107]  SITH × 5 players × 4 nodes          (TEMPORAL-1)
+  [107:117] velocity × 5 players × 2             (TEMPORAL-2)
+  [117:127] last_move × 5 players × 2            (TEMPORAL-3)
+  [127:131] mark_active, mark_x, mark_y, mark_fuse  (TEMPORAL-4)
+  [131:141] predicted_next × 5 players × 2       (TEMPORAL-5)
+  [141]     parry_streak_active  (disarm system — NEW)
+  [142]     sword_arm_active     (disarm system — NEW)
+  [143]     composure            (boss only — hidden discipline float 0–1)
+Total boss obs: 144
+
+OBSERVATION LAYOUT  (player agents — 57 floats, float32)
+=========================================================
+Minimal obs — players are scripted, RL not wired yet.
+  [0:14]   core boss state (hp,phase,x,y,stamina,progress,dodge,block,
+            parry,mark×4)
+  [14]     parry_streak_active
+  [15]     sword_arm_active
+  [16]     role_id_norm
+  [17:57]  zeros (stub — Phase 7)
+Total player obs: 57  (padded to match boss in _observation_spaces via
+                       separate space objects — no forced same size)
+
+ACTION SPACES
+=============
+boss            Discrete(20)   — Phase 6 BossAction set + action masking
+player_0..4     Discrete(13)   — padded to Mage max for SB3 stability
+                                 true archetype space via true_action_space()
+
+DISARM SYSTEM (obs[141/142])
+============================
+Uses episode counter diffs from BossEnv info dict. See DisarmTracker.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import numpy as np
+from typing import Any, Dict, List, Optional, Tuple
+
+from gymnasium import spaces
+from pettingzoo import ParallelEnv
+
+try:
+    from boss_env_phase6 import (
+        BossEnv, Config, PlayerRole,
+        OBS_PLAYERS_START, PLAYER_OBS_SIZE,
+        OBS_ACTION_START, OBS_COOLDOWN,
+        OBS_THREAT_START, OBS_RECENCY_START,
+        OBS_DODGE_CD, OBS_BLOCK_ACTIVE, OBS_PARRY_WINDOW,
+        OBS_STAMINA, OBS_PHASE_PROGRESS, OBS_IN_RANGE_NORM,
+        OBS_SITH_START, OBS_VELOCITY_START, OBS_LASTMOVE_START,
+        OBS_MARK_START, OBS_PRED_START,
+        N_SITH_NODES,
+        _MAX_DODGE_CD,
+    )
+except ImportError as exc:
+    raise ImportError(
+        "Could not import from boss_env_phase6.py — ensure it is on PYTHONPATH."
+    ) from exc
+
+
+# ---------------------------------------------------------------------------
+# Archetype definitions
+# ---------------------------------------------------------------------------
+ARCHETYPES: Dict[str, int] = {
+    "tank":         12,
+    "swordsman":    11,
+    "archer":       11,
+    "knight_sword": 12,
+    "knight_spear": 12,
+    "priest":       12,
+    "mage":         13,
+}
+ARCHETYPE_NAMES: List[str] = list(ARCHETYPES.keys())
+MAX_SKILLS: int = max(ARCHETYPES.values())  # 13
+
+ARCHETYPE_TO_ENGINE_ROLE: Dict[str, PlayerRole] = {
+    "tank":         PlayerRole.TANK,
+    "swordsman":    PlayerRole.SWORDSMAN,
+    "archer":       PlayerRole.SWORDSMAN,
+    "knight_sword": PlayerRole.SWORDSMAN,
+    "knight_spear": PlayerRole.SWORDSMAN,
+    "priest":       PlayerRole.TANK,
+    "mage":         PlayerRole.MAGE,
+}
+
+# Phase 6 obs size (141) + 3 disarm slots = boss obs size
+PHASE6_OBS_SIZE : int = 141
+BOSS_OBS_SIZE   : int = PHASE6_OBS_SIZE + 3   # [141]=streak_active [142]=sword_arm [143]=streak_norm
+PLAYER_OBS_SIZE_NEW : int = 57                 # minimal player obs
+
+N_PLAYERS = 5
+
+# Max player movement speed across all roles (TANK=4, SWORDSMAN=6, MAGE=7).
+# Used to normalise vx/vy to [-1, 1] in player obs.
+_MAX_PLAYER_SPEED: float = 7.0
+
+
+# ---------------------------------------------------------------------------
+# Disarm tracker
+# ---------------------------------------------------------------------------
+@dataclass
+class DisarmTracker:
+    """
+    Tracks parry streak and sword-arm hitbox window using episode counter
+    diffs from BossEnv info dict — only reliable detection without
+    modifying BossEnv internals.
+
+    Streak logic
+    ------------
+    parried this step  → streak += 1  (max 3)
+    boss hit this step → streak  = 0
+    streak reaches 3   → sword_arm_active = True for exactly 1 step, streak resets
+
+    obs[141] = parry_streak_active  (disarm system)
+    obs[142] = sword_arm_active     (disarm system)
+    obs[143] = composure            (boss only — wired T2)
+    """
+    streak: int = 0
+    sword_arm_active: bool = False
+    prev_parry_successes: int = 0
+    prev_attacks_landed: int = 0
+
+    def reset(self, info: dict) -> None:
+        self.streak = 0
+        self.sword_arm_active = False
+        self.prev_parry_successes = int(info.get("ep_parry_successes", 0))
+        self.prev_attacks_landed  = int(info.get("ep_attacks_landed",  0))
+
+    def update(self, info: dict) -> None:
+        cur_parries = int(info.get("ep_parry_successes", self.prev_parry_successes))
+        cur_hits    = int(info.get("ep_attacks_landed",  self.prev_attacks_landed))
+
+        parried_this_step  = cur_parries > self.prev_parry_successes
+        boss_hit_this_step = cur_hits    > self.prev_attacks_landed
+
+        self.prev_parry_successes = cur_parries
+        self.prev_attacks_landed  = cur_hits
+
+        self.sword_arm_active = False  # 1-step pulse — always clear first
+
+        if parried_this_step:
+            self.streak = min(self.streak + 1, 3)
+        if boss_hit_this_step:
+            self.streak = 0
+
+        if self.streak >= 3:
+            self.sword_arm_active = True
+            self.streak = 0
+
+    @property
+    def parry_streak_active(self) -> bool:
+        return self.streak >= 1
+
+
+# ---------------------------------------------------------------------------
+class BossFightParallelEnv(ParallelEnv):
+    """
+    PettingZoo ParallelEnv — boss vs 5 randomised player archetypes.
+
+    Parameters
+    ----------
+    boss_trainable : bool, default True
+        False → boss action replaced with no-op (0). Use when training
+        players against a frozen Phase 6 boss policy.
+    config : Config, optional
+        BossEnv config. Defaults to Config().
+    render_mode : str, optional
+        'human' prints step summary to stdout.
+    """
+
+    metadata = {
+        "render_modes": ["human"],
+        "name": "boss_fight_parallel_v0",
+    }
+
+    N_PLAYERS = N_PLAYERS
+
+    def __init__(
+        self,
+        *,
+        boss_trainable: bool = True,
+        config: Optional[Config] = None,
+        render_mode: Optional[str] = None,
+    ) -> None:
+        super().__init__()
+
+        self._cfg = config if config is not None else Config()
+        self._cfg.MAX_PLAYERS = self.N_PLAYERS
+        self._cfg.MIN_PLAYERS = self.N_PLAYERS
+
+        self._env = BossEnv(config=self._cfg)
+        self.boss_trainable = bool(boss_trainable)
+        self.render_mode    = render_mode
+
+        self.possible_agents: List[str] = (
+            ["boss"] + [f"player_{i}" for i in range(self.N_PLAYERS)]
+        )
+        self.agents: List[str] = []
+
+        self._slot_archetype: Dict[str, str] = {}
+        self._disarm = DisarmTracker()
+
+        # ---- Action spaces ------------------------------------------------
+        self._action_spaces: Dict[str, spaces.Space] = {
+            "boss": spaces.Discrete(20),
+        }
+        for i in range(self.N_PLAYERS):
+            self._action_spaces[f"player_{i}"] = spaces.Discrete(MAX_SKILLS)
+
+        # ---- Observation spaces -------------------------------------------
+        # Boss gets full Phase 6 obs + 3 disarm slots = 144 floats.
+        # Players get minimal 57-float obs (scripted, not RL-trained yet).
+        # Different sizes are fine — PettingZoo allows per-agent spaces.
+        self._observation_spaces: Dict[str, spaces.Space] = {
+            "boss": spaces.Box(
+                low=-np.inf, high=np.inf,
+                shape=(BOSS_OBS_SIZE,), dtype=np.float32
+            ),
+        }
+        player_obs_space = spaces.Box(
+            low=-np.inf, high=np.inf,
+            shape=(PLAYER_OBS_SIZE_NEW,), dtype=np.float32
+        )
+        for i in range(self.N_PLAYERS):
+            self._observation_spaces[f"player_{i}"] = player_obs_space
+
+        # ---- Runtime bookkeeping ------------------------------------------
+        self._step_count: int  = 0
+        self._has_reset:  bool = False
+        self._pending_player_actions: Dict[str, int] = {}
+        self._last_info: dict = {}
+
+    # -----------------------------------------------------------------------
+    # PettingZoo API — spaces
+    # -----------------------------------------------------------------------
+    def observation_space(self, agent: str) -> spaces.Space:
+        if agent not in self.possible_agents:
+            raise ValueError(f"Unknown agent: {agent!r}")
+        return self._observation_spaces[agent]
+
+    def action_space(self, agent: str) -> spaces.Space:
+        if agent not in self.possible_agents:
+            raise ValueError(f"Unknown agent: {agent!r}")
+        if agent == "boss":
+            return self._action_spaces["boss"]
+        # Per-archetype size for player agents: use the current episode's
+        # assigned archetype, falling back to the registered static space
+        # (MAX_SKILLS=13) if no episode has started yet.
+        archetype = self._slot_archetype.get(agent)
+        if archetype is not None:
+            try:
+                from melee_policy import MELEE_ACTION_SIZES
+                if archetype in MELEE_ACTION_SIZES:
+                    return spaces.Discrete(MELEE_ACTION_SIZES[archetype])
+            except ImportError:
+                pass
+            # Ranged / caster archetypes — fall back to ARCHETYPES dict
+            return spaces.Discrete(ARCHETYPES.get(archetype, MAX_SKILLS))
+        # Pre-reset or unknown: return the static registered space
+        return self._action_spaces[agent]
+
+    def true_action_space(self, agent: str) -> spaces.Discrete:
+        """Archetype-correct Discrete space for current episode."""
+        if agent == "boss":
+            return spaces.Discrete(20)
+        return spaces.Discrete(ARCHETYPES[self._slot_archetype.get(agent, "mage")])
+
+    def action_masks(self) -> Dict[str, np.ndarray]:
+        """
+        Per-agent action masks for MaskablePPO.
+
+        Boss    — full Phase 6 mask from BossEnv.action_masks().
+        Players — all-True mask sized to each agent's current action_space.n.
+                  (No skill-level masking yet; granular masking added later.)
+
+        Returns dict mapping agent name → bool array of length action_space.n.
+        """
+        if not self._has_reset:
+            raise RuntimeError("Call reset() before action_masks().")
+        boss_mask = self._env.action_masks()  # shape (20,) bool
+
+        masks: Dict[str, np.ndarray] = {"boss": boss_mask}
+        for i in range(self.N_PLAYERS):
+            agent   = f"player_{i}"
+            n_actions = self.action_space(agent).n
+            masks[agent] = np.ones(n_actions, dtype=bool)
+
+        return masks
+
+    # -----------------------------------------------------------------------
+    # PettingZoo API — reset
+    # -----------------------------------------------------------------------
+    def reset(
+        self,
+        seed:    Optional[int]            = None,
+        options: Optional[Dict[str, Any]] = None,
+    ) -> Tuple[Dict[str, np.ndarray], Dict[str, dict]]:
+        self._env.reset(seed=seed, options=options)
+        initial_info = self._env._get_info()
+        self._last_info = initial_info
+        self._disarm.reset(initial_info)
+
+        rng    = np.random.default_rng(seed)
+        chosen = rng.choice(len(ARCHETYPE_NAMES), size=self.N_PLAYERS, replace=True)
+        self._slot_archetype = {
+            f"player_{i}": ARCHETYPE_NAMES[chosen[i]]
+            for i in range(self.N_PLAYERS)
+        }
+
+        # Handle options to override player_0 archetype (e.g. for melee policy training)
+        if options is not None and "force_melee_archetype" in options:
+            override_val = options["force_melee_archetype"]
+            if override_val == "any_melee":
+                melee_options = ["tank", "swordsman", "knight_sword", "knight_spear"]
+                self._slot_archetype["player_0"] = rng.choice(melee_options)
+            elif override_val in ARCHETYPE_NAMES:
+                self._slot_archetype["player_0"] = override_val
+
+        self._step_count = 0
+        self.agents      = list(self.possible_agents)
+        self._has_reset  = True
+        self._pending_player_actions = {}
+
+        obs   = self._build_all_obs()
+        infos = {
+            a: {"archetype": self._slot_archetype.get(a, "boss")}
+            for a in self.agents
+        }
+        return obs, infos
+
+    # -----------------------------------------------------------------------
+    # PettingZoo API — step
+    # -----------------------------------------------------------------------
+    def step(
+        self,
+        actions: Dict[str, Any],
+    ) -> Tuple[
+        Dict[str, np.ndarray],
+        Dict[str, float],
+        Dict[str, bool],
+        Dict[str, bool],
+        Dict[str, dict],
+    ]:
+        if not self._has_reset:
+            raise RuntimeError("Call reset() before step().")
+
+        boss_action = int(actions.get("boss", 0))
+        if not self.boss_trainable:
+            boss_action = 0
+
+        # Store player actions — not applied yet (Phase 7 TODO)
+        self._pending_player_actions = {
+            name: int(actions[name])
+            for name in self.agents
+            if name != "boss" and name in actions
+        }
+
+        # Snapshot per-slot damage BEFORE this step (to compute per-step delta).
+        # Pad with 0.0 up to N_PLAYERS (5) in case the list is shorter.
+        raw_prev = self._last_info.get("dmg_taken_by_slot", [])
+        prev_dmg_by_slot: list = list(raw_prev) + [0.0] * (self.N_PLAYERS - len(raw_prev))
+
+        boss_obs, boss_reward, terminated, truncated, env_info = self._env.step(boss_action)
+        boss_reward = float(boss_reward)
+        self._last_info = env_info
+        self._step_count += 1
+        self._disarm.update(env_info)
+
+        obs     = self._build_all_obs()
+        rewards = {"boss": boss_reward}  # Boss gets reward from BossEnv
+
+        # ── Per-agent player reward (per-slot damage attribution) ──────
+        # Pad with 0.0 up to N_PLAYERS (5) in case the list is shorter.
+        raw_cur = env_info.get("dmg_taken_by_slot", [])
+        cur_dmg_by_slot: list = list(raw_cur) + [0.0] * (self.N_PLAYERS - len(raw_cur))
+
+        boss_killed = bool(terminated) and env_info.get("boss_hp", 1.0) <= 0.0
+        n_alive_now = int(env_info.get("n_alive", len(self.agents) - 1))
+
+        for a in self.agents:
+            if a == "boss":
+                continue
+            slot      = int(a.split("_")[1])          # player_0 → 0, player_1 → 1, …
+            prev_slot = prev_dmg_by_slot[slot]
+            cur_slot  = cur_dmg_by_slot[slot]
+            delta_dmg = max(0.0, cur_slot - prev_slot)
+
+            player_rew  = 0.0
+            player_rew += delta_dmg * 0.1   # reward hitting boss (per-player)
+            player_rew -= 0.001              # time pressure
+            if boss_killed:
+                player_rew += 50.0           # kill bonus
+            elif bool(terminated) and n_alive_now == 0:
+                player_rew -= 20.0           # all-dead penalty
+            rewards[a] = player_rew
+        # ─────────────────────────────────────────────────────────────
+
+        terminations = {a: bool(terminated) for a in self.agents}
+        truncations  = {a: bool(truncated)  for a in self.agents}
+        infos        = {
+            a: {"archetype": self._slot_archetype.get(a, "boss")}
+            for a in self.agents
+        }
+        infos["boss"].update(env_info)
+
+        if terminated or truncated:
+            self.agents = []
+
+        return obs, rewards, terminations, truncations, infos
+
+    # -----------------------------------------------------------------------
+    # Observation construction
+    # -----------------------------------------------------------------------
+    def _build_all_obs(self) -> Dict[str, np.ndarray]:
+        obs_dict: Dict[str, np.ndarray] = {}
+        for agent in self.agents:
+            if agent == "boss":
+                obs_dict[agent] = self._build_boss_obs()
+            else:
+                obs_dict[agent] = self._build_player_obs(agent)
+        return obs_dict
+
+    def _build_boss_obs(self) -> np.ndarray:
+        """
+        Full Phase 6 obs (141 floats) + 3 disarm slots = 144 floats.
+        Delegates to BossEnv._get_obs() — all SITH / temporal signals
+        preserved exactly as Phase 6.
+        """
+        base = self._env._get_obs()             # (141,) float32, already clipped
+        obs  = np.empty(BOSS_OBS_SIZE, dtype=np.float32)
+        obs[:PHASE6_OBS_SIZE]  = base
+        obs[PHASE6_OBS_SIZE]   = 1.0 if self._disarm.parry_streak_active else 0.0
+        obs[PHASE6_OBS_SIZE+1] = 1.0 if self._disarm.sword_arm_active    else 0.0
+        obs[PHASE6_OBS_SIZE+2] = float(self._env._composure)              # T2: COMPOSURE
+        return obs
+
+    def _build_player_obs(self, agent: str) -> np.ndarray:
+        """
+        57-float obs for player agents.
+
+        Layout
+        ------
+        [0 ]  boss_hp_norm
+        [1 ]  boss_phase_norm
+        [2 ]  boss_x_norm
+        [3 ]  boss_y_norm
+        [4 ]  boss_stamina_norm
+        [5 ]  phase_progress
+        [6 ]  dodge_cd_norm
+        [7 ]  block_active (binary)
+        [8 ]  parry_window (binary)
+        [9 ]  mark_active
+        [10]  mark_x_norm
+        [11]  mark_y_norm
+        [12]  mark_fuse_norm
+        [13]  n_alive_norm
+        [14]  parry_streak_active
+        [15]  sword_arm_active
+        [16]  role_id_norm  (archetype index / 7)
+        --- self-obs (wired Phase 7) ---
+        [17]  own hp_normalized
+        [18]  own x / ARENA_SIZE
+        [19]  own y / ARENA_SIZE
+        [20]  own vx / MAX_PLAYER_SPEED  ([-1, 1])
+        [21]  own vy / MAX_PLAYER_SPEED  ([-1, 1])
+        [22]  distance to boss / ARENA_SIZE
+        [23]  skill cooldown normalized  ([0, 1])
+        [24]  is_alive binary
+        [25:57] zeros  (future: party HP, other player positions, etc.)
+        """
+        e   = self._env
+        cfg = self._cfg
+        obs = np.zeros(PLAYER_OBS_SIZE_NEW, dtype=np.float32)
+
+        obs[0]  = float(np.clip(e.boss_hp / cfg.BOSS_MAX_HP, 0.0, 1.0))
+        obs[1]  = float((e.boss_phase - 1) / max(cfg.BOSS_MAX_PHASE - 1, 1))
+        obs[2]  = float(np.clip(e.boss_x / cfg.ARENA_SIZE, 0.0, 1.0))
+        obs[3]  = float(np.clip(e.boss_y / cfg.ARENA_SIZE, 0.0, 1.0))
+        obs[4]  = float(np.clip(e.boss_stamina / cfg.BOSS_MAX_STAMINA, 0.0, 1.0))
+        obs[5]  = float(np.clip(e.phase_progress, 0.0, 1.0))
+        obs[6]  = float(np.clip(e.dodge_cooldown / max(_MAX_DODGE_CD, 1), 0.0, 1.0))
+        obs[7]  = float(e.block_active > 0)
+        obs[8]  = float(e.parry_window > 0)
+        obs[9]  = float(e._mark_active)
+        if e._mark_active:
+            obs[10] = float(np.clip(e._mark_x / cfg.ARENA_SIZE, 0.0, 1.0))
+            obs[11] = float(np.clip(e._mark_y / cfg.ARENA_SIZE, 0.0, 1.0))
+            obs[12] = float(np.clip(e._mark_fuse / max(cfg.DELAY_FUSE, 1), 0.0, 1.0))
+        obs[13] = float(len(e.alive_players)) / float(self.N_PLAYERS)
+        obs[14] = 1.0 if self._disarm.parry_streak_active else 0.0
+        obs[15] = 1.0 if self._disarm.sword_arm_active    else 0.0
+
+        archetype = self._slot_archetype.get(agent, "mage")
+        obs[16]   = float(ARCHETYPE_NAMES.index(archetype) + 1) / 7.0
+
+        # ── Self-obs (slots 17–24): own player state ───────────────────
+        slot = int(agent.split("_")[1])   # player_0 → 0, player_1 → 1, …
+        if slot < len(e.party):
+            p = e.party[slot]
+            obs[17] = float(np.clip(p.hp_normalized, 0.0, 1.0))
+            obs[18] = float(np.clip(p.x / cfg.ARENA_SIZE, 0.0, 1.0))
+            obs[19] = float(np.clip(p.y / cfg.ARENA_SIZE, 0.0, 1.0))
+            obs[20] = float(np.clip(p.vx / _MAX_PLAYER_SPEED, -1.0, 1.0))
+            obs[21] = float(np.clip(p.vy / _MAX_PLAYER_SPEED, -1.0, 1.0))
+            dx      = e.boss_x - p.x
+            dy      = e.boss_y - p.y
+            obs[22] = float(np.clip(
+                np.sqrt(dx * dx + dy * dy) / cfg.ARENA_SIZE, 0.0, 1.0
+            ))
+            obs[23] = float(np.clip(p.skill_cd_normalized, 0.0, 1.0))
+            obs[24] = float(p.is_alive)
+        # slots 25–56: zeros — fill later with party HP, positions, etc.
+        # ──────────────────────────────────────────────────────────────
+
+        return obs
+
+    # -----------------------------------------------------------------------
+    # Stubs for remaining new state systems (Phase 7)
+    # -----------------------------------------------------------------------
+    def _update_hitbox(self)     -> None: pass  # boss hitbox zones
+    def _update_mage_queue(self) -> None: pass  # mage element cast history
+    def _update_composure(self)  -> None: pass  # COMPOSURE float
+    def _update_sword(self)      -> None: pass  # sword-on-ground entity
+
+    # -----------------------------------------------------------------------
+    # Rendering / cleanup
+    # -----------------------------------------------------------------------
+    def render(self) -> None:
+        if self.render_mode != "human":
+            return
+        e     = self._env
+        alive = len(e.alive_players)
+        print(
+            f"step={self._step_count:3d} | "
+            f"boss HP={e.boss_hp:6.1f}/{self._cfg.BOSS_MAX_HP:.0f} "
+            f"phase={e.boss_phase} stam={e.boss_stamina:5.1f} | "
+            f"alive={alive}/{self.N_PLAYERS} | "
+            f"party={list(self._slot_archetype.values())} | "
+            f"streak={self._disarm.streak} "
+            f"sword={'YES' if self._disarm.sword_arm_active else 'no'}"
+        )
+
+    def close(self) -> None:
+        pass
+
+
+# ---------------------------------------------------------------------------
+# SB3 factory
+# ---------------------------------------------------------------------------
+def make_env(**kwargs) -> "BossFightParallelEnv":
+    """Bare env — no wrappers needed (spaces differ per agent, SB3 handles via supersuit)."""
+    return BossFightParallelEnv(**kwargs)
+
+
+# ---------------------------------------------------------------------------
+# Sanity check
+# ---------------------------------------------------------------------------
+if __name__ == "__main__":
+    print("=" * 60)
+    print("BossFightParallelEnv — sanity check")
+    print(f"BOSS_OBS_SIZE={BOSS_OBS_SIZE}  PLAYER_OBS_SIZE={PLAYER_OBS_SIZE_NEW}")
+    print(f"N_PLAYERS={N_PLAYERS}  MAX_SKILLS={MAX_SKILLS}")
+    print(f"archetypes={ARCHETYPE_NAMES}")
+    print("=" * 60)
+
+    env = BossFightParallelEnv(boss_trainable=False, render_mode="human")
+    obs, info = env.reset(seed=42)
+
+    print(f"\nAgents : {env.agents}")
+    print(f"Party  : {env._slot_archetype}")
+    print()
+    for agent, o in obs.items():
+        sp      = env.action_space(agent)
+        true_sp = env.true_action_space(agent)
+        print(
+            f"  {agent:<12} obs={o.shape} dtype={o.dtype} "
+            f"act=Discrete({sp.n}) true=Discrete({true_sp.n}) "
+            f"arch={info[agent].get('archetype','—')}"
+        )
+
+    masks = env.action_masks()
+    boss_legal = int(masks["boss"].sum())
+    print(f"\nBoss action mask: {boss_legal}/20 actions legal at reset")
+
+    print("\nRunning 10 steps...")
+    for s in range(10):
+        actions = {a: env.action_space(a).sample() for a in env.agents}
+        obs, rew, term, trunc, info_step = env.step(actions)
+        env.render()
+        if all(term.values()) or all(trunc.values()):
+            print("  Episode ended early.")
+            break
+
+    env.close()
+    print("\nSanity check done.")
+
+    try:
+        from pettingzoo.test import parallel_api_test
+        print("\nRunning parallel_api_test (5 cycles)...")
+        parallel_api_test(BossFightParallelEnv(boss_trainable=False), num_cycles=5)
+        print("parallel_api_test PASSED.")
+    except ImportError:
+        print("\npettingzoo[testing] not installed — skipping.")
+    except Exception as exc:
+        print(f"\nparallel_api_test FAILED: {exc}")

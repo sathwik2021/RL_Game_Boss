@@ -1,0 +1,55 @@
+Loading frozen boss from models/phase7/best_model.zip onto cuda ...
+------------------------------------------------------------
+Pair: (knight_sword, archer) -- SCAN pass, N=80
+  scale=0.5950  ->  WR=35.0%
+  best candidate: scale=0.5950 (scan WR=35.0%)
+  CONFIRM pass, N=300
+  scale=0.5950  ->  confirm WR=34.7%  [OFF-TARGET, no stable band in range]
+------------------------------------------------------------
+Pair: (knight_spear, swordsman) -- SCAN pass, N=80
+  scale=0.5890  ->  WR=35.0%
+  best candidate: scale=0.5890 (scan WR=35.0%)
+  CONFIRM pass, N=300
+  scale=0.5890  ->  confirm WR=35.3%  [LOCK]
+------------------------------------------------------------
+Pair: (knight_spear, knight_spear) -- SCAN pass, N=150
+  scale=0.5960  ->  WR=32.7%
+  best candidate: scale=0.5960 (scan WR=32.7%)
+  CONFIRM pass, N=300
+  scale=0.5960  ->  confirm WR=28.7%  [OFF-TARGET, no stable band in range]
+------------------------------------------------------------
+Pair: (knight_sword, knight_spear) -- SCAN pass, N=80
+  scale=0.5870  ->  WR=38.8%
+  best candidate: scale=0.5870 (scan WR=38.8%)
+  CONFIRM pass, N=300
+  scale=0.5870  ->  confirm WR=34.0%  [OFF-TARGET, no stable band in range]
+------------------------------------------------------------
+Pair: (knight_sword, knight_sword) -- SCAN pass, N=150
+  scale=0.5950  ->  WR=31.3%
+  best candidate: scale=0.5950 (scan WR=31.3%)
+  CONFIRM pass, N=300
+  scale=0.5950  ->  confirm WR=33.0%  [OFF-TARGET, no stable band in range]
+------------------------------------------------------------
+Pair: (knight_sword, swordsman) -- SCAN pass, N=80
+  scale=0.5830  ->  WR=53.8%
+  scale=0.5850  ->  WR=47.5%
+  scale=0.5870  ->  WR=35.0%
+  scale=0.5890  ->  WR=33.8%
+  scale=0.5910  ->  WR=30.0%
+  scale=0.5930  ->  WR=37.5%
+  best candidate: scale=0.5930 (scan WR=37.5%)
+  CONFIRM pass, N=300
+  scale=0.5930  ->  confirm WR=33.0%  [OFF-TARGET, no stable band in range]
+------------------------------------------------------------
+Pair: (knight_sword, priest) -- SCAN pass, N=80
+  scale=0.5200  ->  WR=70.0%
+  scale=0.5280  ->  WR=57.5%
+  scale=0.5360  ->  WR=58.8%
+  scale=0.5440  ->  WR=53.8%
+  scale=0.5520  ->  WR=45.0%
+  scale=0.5600  ->  WR=35.0%
+  best candidate: scale=0.5520 (scan WR=45.0%)
+  CONFIRM pass, N=300
+  scale=0.5520  ->  confirm WR=40.7%  [LOCK]
+
+Done.

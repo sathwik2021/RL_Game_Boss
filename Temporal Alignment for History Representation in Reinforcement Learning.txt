@@ -1,0 +1,31 @@
+Problem
+RL environments partially observable. Full observation history excessive. Proposed solution: represent history as compact embeddings of important environmental changes.
+Method: TempAl
+3 iterative stages: experience collection → temporal alignment → policy optimisation.
+Temporal alignment: Pairwise cross-entropy (InfoNCE) loss pulls embeddings of temporally-close frames together, pushes distant batch samples apart. Encoder E(·) = CNN + FC + L2 norm. Positives: frames ot and ot+k where k ~ U[1,L], L=4 (optimal range 1–10). Embedding dim=32.
+History representation: H(t) = {zt, ..., zt-N+1}, N=16. Agent also receives instantaneous input I(t) = 4 stacked grayscale frames.
+Agent Architecture
+Two branches averaged at output. Instantaneous branch: standard DQN CNN. History branch: 1D CNN (kernel=1, 4 channels, 68 params) → FC (128) → policy + value. E(·) frozen during policy optimisation; not shared with Θ.
+Implementation Details
+E(·) trained via SSL (no reward signal); Θ trained via reward → complementary representations. History explicitly stores all N past steps; no forgetting unlike RNN. Encoder pretrained 2500 epochs on 1% random-agent data, then updated 1 epoch per rollout. Batch negatives sampled from 5 last rollouts (128 steps × 8 envs each). Random image shift ±4px during alignment for robustness. Temperature τ=0.1, LR=2×10⁻⁴, batch size=2048.
+Novelty Claim
+First work to show SSL-discovered information exploited as history representation in RL.
+Evaluation
+Benchmark: all 49 Atari ALE games, 10M timesteps, PPO baseline (Schulman 2017). Scores averaged over 100 episodes.
+Metric: (R_TempAl − R_random) / (R_instant − R_random) − 1
+Results: TempAl beats baseline in 35/49 environments. Strong gains (>50%) in 14 environments. Regression in 3 environments. Top gains: ChopperCommand +684%, Gopher +316%, PrivateEye +283%, Frostbite +253%, BattleZone +222%. Worst: Kangaroo −45%, Bowling −40%, Robotank −39%.
+Ablation (selected environments reported)
+History-only > random in all tested cases. Ensemble best overall. Example: Asteroids — Random 810, History-only 1361, Instant-only 2158, Ensemble 2827.
+Limitations
+Extra compute from alignment stage and embedding generation. Mitigated if E(·) trained once and reused across tasks. Validated only on sprite-based Atari; SSL success on natural images suggests transfer to robotics/navigation viable.
+Relation to Prior Work
+
+DQN (Mnih 2013): 4-frame stack baseline.
+DRQN (Hausknecht 2015): LSTM replaces FC; flickering Atari.
+R2D2 (Kapturowski 2019): LSTM, 80+40 burn-in steps.
+CPC (van den Oord 2018): InfoNCE origin; predicts future representations given past context — TempAl aligns directly rather than predicts.
+ST-DIM (Anand 2019): temporal + patch alignment in Atari, no RL task evaluated.
+SPR (Schwarzer 2020): SSL + data efficiency in RL.
+EfficientZero (Ye 2021): SimSiam consistency in model-based MuZero.
+
+Code: https://github.com/htdt/tempal
