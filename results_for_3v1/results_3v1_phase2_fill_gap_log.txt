@@ -1,0 +1,342 @@
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Users of this version of Gym should be able to simply replace 'import gym' with 'import gymnasium as gym' in the vast majority of cases.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Party size 3v1: 56 unique archetype compositions from pool ['tank', 'swordsman', 'knight_sword', 'knight_spear', 'archer', 'mage'] (no role-dedup -- every archetype has distinct trained behavior)
+Resuming: found 48 existing row(s) in results_3v1_phase2.csv.
+Loading frozen boss onto cuda ...
+Loading joint Phase 2 checkpoint from models/players_phase2/stage_3v1/best_model.zip onto cuda ...
+[1/56] archer,archer,archer -- already measured, skipping
+[2/56] knight_spear,knight_spear,knight_spear -- already measured, skipping
+[3/56] --------------------------------------------------
+Measuring composition: ('knight_sword', 'knight_sword', 'knight_sword')
+    [bracket] scale=0.3500  WR=100.0%
+    [bracket] scale=0.4900  WR=100.0%
+    [bracket] scale=0.6860  WR= 26.2%
+    bracket found: [0.4900 (100.0%), 0.6860 (26.2%)]
+    [scan]    scale=0.4900  WR=100.0%
+    [scan]    scale=0.5100  WR=100.0%
+    [scan]    scale=0.5300  WR= 98.7%
+    [scan]    scale=0.5500  WR= 98.0%
+    [scan]    scale=0.5700  WR= 94.7%
+    [scan]    scale=0.5900  WR= 84.7%
+    [scan]    scale=0.6100  WR= 79.3%
+    [scan]    scale=0.6300  WR= 70.0%
+    [scan]    scale=0.6500  WR= 60.7%
+    [scan]    scale=0.6700  WR= 32.0%
+    [scan]    scale=0.6860  WR= 31.3%
+    [refine]  scale=0.6500  WR= 67.3%
+    [refine]  scale=0.6550  WR= 67.3%
+    [refine]  scale=0.6600  WR= 66.0%
+    [refine]  scale=0.6650  WR= 62.3%
+    [refine]  scale=0.6700  WR= 32.0%
+    [refine]  scale=0.6750  WR= 29.0%
+    [refine]  scale=0.6800  WR= 22.7%
+    [refine]  scale=0.6850  WR= 24.0%
+    [refine]  scale=0.6900  WR= 22.3%
+    [subrefine] scale=0.66600  WR= 62.3%
+    [subrefine] scale=0.66700  WR= 27.3%
+    [subrefine] scale=0.66800  WR= 26.0%
+    [subrefine] scale=0.66900  WR= 30.0%
+    [subrefine] scale=0.66650  WR= 68.7%
+    [subrefine] scale=0.66700  WR= 27.3%
+    [interp]  scale=0.66685  (between 0.66650=68.7% and 0.66700=27.3%, after 2 sub-refine round(s))
+    [confirm] scale=0.6669  WR= 27.4%
+  -> OFF_TARGET_RECHECK  scale=0.6669  confirm_wr=27.4%
+[4/56] mage,mage,mage -- already measured, skipping
+[5/56] swordsman,swordsman,swordsman -- already measured, skipping
+[6/56] tank,tank,tank -- already measured, skipping
+[7/56] archer,archer,knight_spear -- already measured, skipping
+[8/56] archer,archer,knight_sword -- already measured, skipping
+[9/56] archer,archer,mage -- already measured, skipping
+[10/56] archer,archer,swordsman -- already measured, skipping
+[11/56] archer,archer,tank -- already measured, skipping
+[12/56] archer,knight_spear,knight_spear -- already measured, skipping
+[13/56] archer,knight_sword,knight_sword -- already measured, skipping
+[14/56] archer,mage,mage -- already measured, skipping
+[15/56] archer,swordsman,swordsman -- already measured, skipping
+[16/56] archer,tank,tank -- already measured, skipping
+[17/56] knight_spear,knight_spear,knight_sword -- already measured, skipping
+[18/56] knight_spear,knight_spear,mage -- already measured, skipping
+[19/56] knight_spear,knight_spear,swordsman -- already measured, skipping
+[20/56] knight_spear,knight_spear,tank -- already measured, skipping
+[21/56] knight_spear,knight_sword,knight_sword -- already measured, skipping
+[22/56] knight_spear,mage,mage -- already measured, skipping
+[23/56] --------------------------------------------------
+Measuring composition: ('knight_spear', 'swordsman', 'swordsman')
+    [bracket] scale=0.3500  WR=100.0%
+    [bracket] scale=0.4900  WR=100.0%
+    [bracket] scale=0.6860  WR= 25.0%
+    bracket found: [0.4900 (100.0%), 0.6860 (25.0%)]
+    [scan]    scale=0.4900  WR=100.0%
+    [scan]    scale=0.5100  WR=100.0%
+    [scan]    scale=0.5300  WR= 98.0%
+    [scan]    scale=0.5500  WR= 98.7%
+    [scan]    scale=0.5700  WR= 94.0%
+    [scan]    scale=0.5900  WR= 84.7%
+    [scan]    scale=0.6100  WR= 84.0%
+    [scan]    scale=0.6300  WR= 77.3%
+    [scan]    scale=0.6500  WR= 62.0%
+    [scan]    scale=0.6700  WR= 33.3%
+    [scan]    scale=0.6860  WR= 26.7%
+    [refine]  scale=0.6500  WR= 65.7%
+    [refine]  scale=0.6550  WR= 65.7%
+    [refine]  scale=0.6600  WR= 65.0%
+    [refine]  scale=0.6650  WR= 67.7%
+    [refine]  scale=0.6700  WR= 33.3%
+    [refine]  scale=0.6750  WR= 32.0%
+    [refine]  scale=0.6800  WR= 23.3%
+    [refine]  scale=0.6850  WR= 29.3%
+    [refine]  scale=0.6900  WR= 27.3%
+    [subrefine] scale=0.66600  WR= 60.3%
+    [subrefine] scale=0.66700  WR= 24.7%
+    [subrefine] scale=0.66800  WR= 27.0%
+    [subrefine] scale=0.66900  WR= 32.3%
+    [subrefine] scale=0.66650  WR= 65.7%
+    [subrefine] scale=0.66700  WR= 24.7%
+    [interp]  scale=0.66681  (between 0.66650=65.7% and 0.66700=24.7%, after 2 sub-refine round(s))
+    [confirm] scale=0.6668  WR= 28.9%
+  -> OFF_TARGET_RECHECK  scale=0.6668  confirm_wr=28.9%
+[24/56] knight_spear,tank,tank -- already measured, skipping
+[25/56] knight_sword,knight_sword,mage -- already measured, skipping
+[26/56] --------------------------------------------------
+Measuring composition: ('knight_sword', 'knight_sword', 'swordsman')
+    [bracket] scale=0.3500  WR=100.0%
+    [bracket] scale=0.4900  WR=100.0%
+    [bracket] scale=0.6860  WR= 27.5%
+    bracket found: [0.4900 (100.0%), 0.6860 (27.5%)]
+    [scan]    scale=0.4900  WR=100.0%
+    [scan]    scale=0.5100  WR= 98.0%
+    [scan]    scale=0.5300  WR=100.0%
+    [scan]    scale=0.5500  WR= 96.0%
+    [scan]    scale=0.5700  WR= 96.7%
+    [scan]    scale=0.5900  WR= 83.3%
+    [scan]    scale=0.6100  WR= 85.3%
+    [scan]    scale=0.6300  WR= 76.0%
+    [scan]    scale=0.6500  WR= 68.7%
+    [scan]    scale=0.6700  WR= 23.3%
+    [scan]    scale=0.6860  WR= 24.0%
+    [refine]  scale=0.6660  WR= 67.7%
+    [refine]  scale=0.6710  WR= 26.7%
+    [refine]  scale=0.6760  WR= 30.3%
+    [refine]  scale=0.6810  WR= 25.3%
+    [refine]  scale=0.6860  WR= 24.0%
+    [refine]  scale=0.6910  WR= 22.0%
+    [refine]  scale=0.6960  WR= 23.3%
+    [refine]  scale=0.7010  WR= 25.7%
+    [refine]  scale=0.7060  WR= 24.0%
+    [subrefine] scale=0.66700  WR= 26.3%
+    [subrefine] scale=0.66800  WR= 28.7%
+    [subrefine] scale=0.66900  WR= 26.0%
+    [subrefine] scale=0.67000  WR= 24.3%
+    [subrefine] scale=0.66650  WR= 65.7%
+    [subrefine] scale=0.66700  WR= 26.3%
+    [interp]  scale=0.66683  (between 0.66650=65.7% and 0.66700=26.3%, after 2 sub-refine round(s))
+    [confirm] scale=0.6668  WR= 28.1%
+  -> OFF_TARGET_RECHECK  scale=0.6668  confirm_wr=28.1%
+[27/56] --------------------------------------------------
+Measuring composition: ('knight_sword', 'knight_sword', 'tank')
+    [bracket] scale=0.3500  WR=100.0%
+    [bracket] scale=0.4900  WR=100.0%
+    [bracket] scale=0.6860  WR= 33.8%
+    bracket found: [0.4900 (100.0%), 0.6860 (33.8%)]
+    [scan]    scale=0.4900  WR=100.0%
+    [scan]    scale=0.5100  WR=100.0%
+    [scan]    scale=0.5300  WR= 98.7%
+    [scan]    scale=0.5500  WR= 97.3%
+    [scan]    scale=0.5700  WR= 92.0%
+    [scan]    scale=0.5900  WR= 83.3%
+    [scan]    scale=0.6100  WR= 77.3%
+    [scan]    scale=0.6300  WR= 71.3%
+    [scan]    scale=0.6500  WR= 53.3%
+    [scan]    scale=0.6700  WR= 36.0%
+    [scan]    scale=0.6860  WR= 31.3%
+    [refine]  scale=0.6500  WR= 58.3%
+    [refine]  scale=0.6550  WR= 63.7%
+    [refine]  scale=0.6600  WR= 59.3%
+    [refine]  scale=0.6650  WR= 54.3%
+    [refine]  scale=0.6700  WR= 36.0%
+    [refine]  scale=0.6750  WR= 28.3%
+    [refine]  scale=0.6800  WR= 26.3%
+    [refine]  scale=0.6850  WR= 30.0%
+    [refine]  scale=0.6900  WR= 22.3%
+    [subrefine] scale=0.66600  WR= 52.0%
+    [subrefine] scale=0.66700  WR= 31.0%
+    [subrefine] scale=0.66800  WR= 31.3%
+    [subrefine] scale=0.66900  WR= 33.3%
+    [subrefine] scale=0.66650  WR= 53.0%
+    [subrefine] scale=0.66700  WR= 31.0%
+    [interp]  scale=0.66680  (between 0.66650=53.0% and 0.66700=31.0%, after 2 sub-refine round(s))
+    [confirm] scale=0.6668  WR= 31.9%
+  -> OFF_TARGET_RECHECK  scale=0.6668  confirm_wr=31.9%
+[28/56] knight_sword,mage,mage -- already measured, skipping
+[29/56] --------------------------------------------------
+Measuring composition: ('knight_sword', 'swordsman', 'swordsman')
+    [bracket] scale=0.3500  WR=100.0%
+    [bracket] scale=0.4900  WR=100.0%
+    [bracket] scale=0.6860  WR= 32.5%
+    bracket found: [0.4900 (100.0%), 0.6860 (32.5%)]
+    [scan]    scale=0.4900  WR=100.0%
+    [scan]    scale=0.5100  WR=100.0%
+    [scan]    scale=0.5300  WR= 98.7%
+    [scan]    scale=0.5500  WR= 96.7%
+    [scan]    scale=0.5700  WR= 94.7%
+    [scan]    scale=0.5900  WR= 84.7%
+    [scan]    scale=0.6100  WR= 82.0%
+    [scan]    scale=0.6300  WR= 76.0%
+    [scan]    scale=0.6500  WR= 72.7%
+    [scan]    scale=0.6700  WR= 29.3%
+    [scan]    scale=0.6860  WR= 34.7%
+    [refine]  scale=0.6660  WR= 68.7%
+    [refine]  scale=0.6710  WR= 35.7%
+    [refine]  scale=0.6760  WR= 28.0%
+    [refine]  scale=0.6810  WR= 31.7%
+    [refine]  scale=0.6860  WR= 34.7%
+    [refine]  scale=0.6910  WR= 27.3%
+    [refine]  scale=0.6960  WR= 25.0%
+    [refine]  scale=0.7010  WR= 29.3%
+    [refine]  scale=0.7060  WR= 33.3%
+    [subrefine] scale=0.66700  WR= 34.7%
+    [subrefine] scale=0.66800  WR= 39.7%
+    [subrefine] scale=0.66900  WR= 30.3%
+    [subrefine] scale=0.67000  WR= 32.7%
+    [subrefine] scale=0.66650  WR= 69.0%
+    [subrefine] scale=0.66700  WR= 34.7%
+    [interp]  scale=0.66692  (between 0.66650=69.0% and 0.66700=34.7%, after 2 sub-refine round(s))
+    [confirm] scale=0.6669  WR= 34.6%
+  -> OFF_TARGET_RECHECK  scale=0.6669  confirm_wr=34.6%
+[30/56] knight_sword,tank,tank -- already measured, skipping
+[31/56] mage,mage,swordsman -- already measured, skipping
+[32/56] mage,mage,tank -- already measured, skipping
+[33/56] --------------------------------------------------
+Measuring composition: ('mage', 'swordsman', 'swordsman')
+    [bracket] scale=0.3500  WR=100.0%
+    [bracket] scale=0.4900  WR=100.0%
+    [bracket] scale=0.6860  WR= 72.5%
+    [bracket] scale=0.9604  WR= 16.2%
+    bracket found: [0.6860 (72.5%), 0.9604 (16.2%)]
+    [scan]    scale=0.6860  WR= 67.3%
+    [scan]    scale=0.7060  WR= 60.0%
+    [scan]    scale=0.7260  WR= 63.3%
+    [scan]    scale=0.7460  WR= 52.0%
+    [scan]    scale=0.7660  WR= 58.7%
+    [scan]    scale=0.7860  WR= 50.7%
+    [scan]    scale=0.8060  WR= 47.3%
+    [scan]    scale=0.8260  WR= 45.3%
+    [scan]    scale=0.8460  WR= 32.7%
+    [scan]    scale=0.8660  WR= 25.3%
+    [scan]    scale=0.8860  WR= 20.7%
+    [scan]    scale=0.9060  WR= 22.0%
+    [scan]    scale=0.9260  WR= 23.3%
+    [scan]    scale=0.9460  WR= 15.3%
+    [scan]    scale=0.9604  WR= 14.7%
+    [refine]  scale=0.8060  WR= 52.7%
+    [refine]  scale=0.8110  WR= 54.7%
+    [refine]  scale=0.8160  WR= 52.0%
+    [refine]  scale=0.8210  WR= 46.7%
+    [refine]  scale=0.8260  WR= 45.3%
+    [refine]  scale=0.8310  WR= 30.3%
+    [refine]  scale=0.8360  WR= 35.0%
+    [refine]  scale=0.8410  WR= 30.0%
+    [refine]  scale=0.8460  WR= 29.7%
+    [subrefine] scale=0.82700  WR= 45.0%
+    [subrefine] scale=0.82800  WR= 30.0%
+    [subrefine] scale=0.82900  WR= 40.0%
+    [subrefine] scale=0.83000  WR= 31.3%
+    [subrefine] scale=0.82750  WR= 42.3%
+    [subrefine] scale=0.82800  WR= 30.0%
+    [interp]  scale=0.82759  (between 0.82750=42.3% and 0.82800=30.0%, after 2 sub-refine round(s))
+    [confirm] scale=0.8276  WR= 31.7%
+  -> OFF_TARGET_RECHECK  scale=0.8276  confirm_wr=31.7%
+[34/56] mage,tank,tank -- already measured, skipping
+[35/56] --------------------------------------------------
+Measuring composition: ('swordsman', 'swordsman', 'tank')
+    [bracket] scale=0.3500  WR=100.0%
+    [bracket] scale=0.4900  WR= 95.0%
+    [bracket] scale=0.6860  WR= 31.2%
+    bracket found: [0.4900 (95.0%), 0.6860 (31.2%)]
+    [scan]    scale=0.4900  WR= 96.0%
+    [scan]    scale=0.5100  WR= 96.0%
+    [scan]    scale=0.5300  WR= 92.0%
+    [scan]    scale=0.5500  WR= 84.7%
+    [scan]    scale=0.5700  WR= 80.7%
+    [scan]    scale=0.5900  WR= 74.0%
+    [scan]    scale=0.6100  WR= 71.3%
+    [scan]    scale=0.6300  WR= 60.0%
+    [scan]    scale=0.6500  WR= 56.7%
+    [scan]    scale=0.6700  WR= 33.3%
+    [scan]    scale=0.6860  WR= 30.7%
+    [refine]  scale=0.6500  WR= 56.3%
+    [refine]  scale=0.6550  WR= 56.0%
+    [refine]  scale=0.6600  WR= 49.0%
+    [refine]  scale=0.6650  WR= 54.0%
+    [refine]  scale=0.6700  WR= 33.3%
+    [refine]  scale=0.6750  WR= 28.0%
+    [refine]  scale=0.6800  WR= 28.0%
+    [refine]  scale=0.6850  WR= 25.3%
+    [refine]  scale=0.6900  WR= 27.3%
+    [subrefine] scale=0.66600  WR= 54.0%
+    [subrefine] scale=0.66700  WR= 32.0%
+    [subrefine] scale=0.66800  WR= 33.0%
+    [subrefine] scale=0.66900  WR= 32.3%
+    [subrefine] scale=0.66650  WR= 52.0%
+    [subrefine] scale=0.66700  WR= 32.0%
+    [interp]  scale=0.66680  (between 0.66650=52.0% and 0.66700=32.0%, after 2 sub-refine round(s))
+    [confirm] scale=0.6668  WR= 33.5%
+  -> OFF_TARGET_RECHECK  scale=0.6668  confirm_wr=33.5%
+[36/56] swordsman,tank,tank -- already measured, skipping
+[37/56] archer,knight_spear,knight_sword -- already measured, skipping
+[38/56] archer,knight_spear,mage -- already measured, skipping
+[39/56] archer,knight_spear,swordsman -- already measured, skipping
+[40/56] archer,knight_spear,tank -- already measured, skipping
+[41/56] archer,knight_sword,mage -- already measured, skipping
+[42/56] archer,knight_sword,swordsman -- already measured, skipping
+[43/56] archer,knight_sword,tank -- already measured, skipping
+[44/56] archer,mage,swordsman -- already measured, skipping
+[45/56] archer,mage,tank -- already measured, skipping
+[46/56] archer,swordsman,tank -- already measured, skipping
+[47/56] knight_spear,knight_sword,mage -- already measured, skipping
+[48/56] knight_spear,knight_sword,swordsman -- already measured, skipping
+[49/56] knight_spear,knight_sword,tank -- already measured, skipping
+[50/56] knight_spear,mage,swordsman -- already measured, skipping
+[51/56] knight_spear,mage,tank -- already measured, skipping
+[52/56] knight_spear,swordsman,tank -- already measured, skipping
+[53/56] --------------------------------------------------
+Measuring composition: ('knight_sword', 'mage', 'swordsman')
+    [bracket] scale=0.3500  WR=100.0%
+    [bracket] scale=0.4900  WR=100.0%
+    [bracket] scale=0.6860  WR= 75.0%
+    [bracket] scale=0.9604  WR= 21.2%
+    bracket found: [0.6860 (75.0%), 0.9604 (21.2%)]
+    [scan]    scale=0.6860  WR= 81.3%
+    [scan]    scale=0.7060  WR= 78.7%
+    [scan]    scale=0.7260  WR= 77.3%
+    [scan]    scale=0.7460  WR= 68.0%
+    [scan]    scale=0.7660  WR= 68.0%
+    [scan]    scale=0.7860  WR= 68.0%
+    [scan]    scale=0.8060  WR= 62.7%
+    [scan]    scale=0.8260  WR= 58.0%
+    [scan]    scale=0.8460  WR= 38.7%
+    [scan]    scale=0.8660  WR= 34.7%
+    [scan]    scale=0.8860  WR= 39.3%
+    [scan]    scale=0.9060  WR= 38.7%
+    [scan]    scale=0.9260  WR= 26.0%
+    [scan]    scale=0.9460  WR= 20.0%
+    [scan]    scale=0.9604  WR= 22.0%
+    [refine]  scale=0.8660  WR= 36.3%
+    [refine]  scale=0.8710  WR= 37.3%
+    [refine]  scale=0.8760  WR= 36.7%
+    [refine]  scale=0.8810  WR= 35.3%
+    [refine]  scale=0.8860  WR= 39.3%
+    [refine]  scale=0.8910  WR= 34.7%
+    [refine]  scale=0.8960  WR= 34.7%
+    [refine]  scale=0.9010  WR= 29.7%
+    [refine]  scale=0.9060  WR= 31.3%
+    [confirm] scale=0.8860  WR= 34.9%
+  -> NO_STABLE_BAND  scale=0.8860  confirm_wr=34.9%
+[54/56] knight_sword,mage,tank -- already measured, skipping
+[55/56] knight_sword,swordsman,tank -- already measured, skipping
+[56/56] mage,swordsman,tank -- already measured, skipping
+
+Wrote results_3v1_phase2.csv: 56/56 compositions measured.
+Done.
