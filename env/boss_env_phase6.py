@@ -202,6 +202,31 @@ class BossAction(IntEnum):
     BLOCK            = 17
     PARRY            = 18
     DELAYED_ATTACK   = 19   # Phase 6: place a delayed-detonation mark
+    MOVE_UP          = 20   # NEW — 3D migration
+    MOVE_DOWN        = 21   # NEW — 3D migration, total 22 actions
+    LIGHT_SLASH      = 22   # NEW — Phase 3 stage 4b, phase-1 boss moveset
+    HEAVY_SLASH      = 23
+    THRUST           = 24
+    SWEEP            = 25   # multi-target: hits every alive player in range
+    MORDHAU_STRIKE   = 26   # heavy stagger
+    POMMEL_STRIKE    = 27   # short stagger
+    HALF_SWORD       = 28   # ignores target's BLOCK
+    BIND             = 29   # knocks target back, creates gap
+    DASH_ATTACK      = 30   # gap-closer, extended range; total 31 actions
+    # FEINT deliberately deferred — needs multi-step telegraph/cancel state,
+    # same reasoning as the player-side FEINT deferral in stage 4a.
+    PHANTOM_READ      = 31  # NEW — Phase 3 stage 4c, phase-2 additions
+    HABIT_PUNISH      = 32
+    DIMENSIONAL_SLASH = 33  # requires having PHASE_SHIFTed recently
+    AURA_ACTIVATE     = 34
+    AURA_SLASH        = 35  # requires AURA_ACTIVATE currently active; total 36 actions
+    # PHASE_SHIFT is NOT a new index -- per the design doc it "replaces
+    # BLOCK entirely" once boss_phase>=2, implemented as a phase-gated
+    # behavior branch on the existing BLOCK action instead of growing the
+    # action space further (same repurposing philosophy as stage 3).
+    W_SHIFT               = 36  # NEW — Phase 3 stage 4d, phase-3 additions (z-axis reinterpretation)
+    DIMENSIONAL_REPOSITION = 37
+    HYPERPLANE_SLASH      = 38  # total 39 actions
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -210,15 +235,180 @@ class BossAction(IntEnum):
 _DIAG = 1.0 / np.sqrt(2.0)
 
 ACTION_VECTORS = {
-    BossAction.MOVE_N  : np.array([ 0.0,    1.0   ]),
-    BossAction.MOVE_S  : np.array([ 0.0,   -1.0   ]),
-    BossAction.MOVE_E  : np.array([ 1.0,    0.0   ]),
-    BossAction.MOVE_W  : np.array([-1.0,    0.0   ]),
-    BossAction.MOVE_NE : np.array([ _DIAG,  _DIAG ]),
-    BossAction.MOVE_NW : np.array([-_DIAG,  _DIAG ]),
-    BossAction.MOVE_SE : np.array([ _DIAG, -_DIAG ]),
-    BossAction.MOVE_SW : np.array([-_DIAG, -_DIAG ]),
+    BossAction.MOVE_N   : np.array([ 0.0,    1.0,   0.0]),
+    BossAction.MOVE_S   : np.array([ 0.0,   -1.0,   0.0]),
+    BossAction.MOVE_E   : np.array([ 1.0,    0.0,   0.0]),
+    BossAction.MOVE_W   : np.array([-1.0,    0.0,   0.0]),
+    BossAction.MOVE_NE  : np.array([ _DIAG,  _DIAG, 0.0]),
+    BossAction.MOVE_NW  : np.array([-_DIAG,  _DIAG, 0.0]),
+    BossAction.MOVE_SE  : np.array([ _DIAG, -_DIAG, 0.0]),
+    BossAction.MOVE_SW  : np.array([-_DIAG, -_DIAG, 0.0]),
+    BossAction.MOVE_UP  : np.array([ 0.0,    0.0,   1.0]),
+    BossAction.MOVE_DOWN: np.array([ 0.0,    0.0,  -1.0]),
 }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  PLAYER MOVE DIFFERENTIATION (Phase 3 stage 4a)
+# ─────────────────────────────────────────────────────────────────────────────
+# Every "ATTACK"-bucket action index previously produced identical damage
+# (flat self.stats.attack_dmg, flat self.stats.attack_range) regardless of
+# its name -- LIGHT_SLASH and HEAVY_SLASH were mechanically the same move.
+# This table gives each named index real distinct (damage_mult, range_mult)
+# pairs, applied on top of the archetype's base stats.
+#
+# Deferred (not in this pass): stagger/interrupt effects (CRUSHING_STRIKE,
+# GUARD_BREAK), boss stamina/speed debuffs (GUARD_BREAK, SWEEP_STRIKE),
+# multi-target cone hits (SWEEP), combo/history-dependent bonuses
+# (COUNTER_CLEAVE, WAR_CRY as a party buff). These need new state machinery
+# beyond a damage/range multiplier and are scoped for a later pass -- see
+# project handoff notes. Only knight_sword is done in this pass; tank,
+# swordsman, and knight_spear follow the same pattern once this is verified.
+ATTACK_MOVE_MULTIPLIERS: dict = {
+    ("knight_sword", 0):  (0.70, 1.00),   # LIGHT_SLASH   -- fast, low dmg, combo starter
+    ("knight_sword", 1):  (1.50, 1.00),   # HEAVY_SLASH   -- slow, high dmg, combo finisher
+    ("knight_sword", 2):  (1.00, 1.40),   # THRUST        -- narrow, long reach
+    ("knight_sword", 3):  (0.80, 1.00),   # SWEEP         -- wide arc (multi-target hit deferred)
+    ("knight_sword", 4):  (1.10, 0.70),   # CRUSHING_STRIKE -- close range (stagger deferred)
+    ("knight_sword", 6):  (1.00, 1.60),   # DASH_ATTACK   -- gap closer, extended effective range
+    ("knight_sword", 8):  (0.50, 1.00),   # GUARD_BREAK   -- low direct dmg (stamina dmg deferred)
+    ("knight_sword", 9):  (0.30, 1.00),   # WAR_CRY       -- low dmg (party buff deferred)
+    ("knight_sword", 10): (1.20, 1.00),   # COUNTER_CLEAVE -- solid dmg (post-parry bonus deferred)
+
+    # TANK -- not in the design doc at all; invented from naming theme
+    # (heavy, armored, close-range bruiser).
+    ("tank", 0):  (0.80, 0.80),   # SHIELD_BASH    -- fast, short range
+    ("tank", 1):  (1.20, 1.00),   # MACE_STRIKE    -- solid standard hit
+    ("tank", 2):  (1.60, 1.00),   # OVERHEAD_SMASH -- slow, heavy
+    ("tank", 7):  (1.00, 1.00),   # COUNTER_STRIKE -- baseline (retaliation bonus deferred)
+    ("tank", 8):  (0.40, 1.00),   # CHALLENGE      -- low dmg (threat/aggro mechanic deferred)
+    ("tank", 10): (1.40, 0.80),   # ARMOR_CRUSH    -- heavy, short range armor-breaker
+    ("tank", 11): (1.70, 1.00),   # RETRIBUTION    -- highest single-hit dmg in tank's kit
+
+    # SWORDSMAN -- doc gives THRUST/RIPOSTE qualitative hints; rest invented
+    # from name theme (agile, technical).
+    ("swordsman", 0): (0.90, 1.00),   # SLASH        -- combo starter
+    ("swordsman", 1): (1.00, 1.40),   # THRUST       -- long reach, per doc
+    ("swordsman", 2): (1.30, 1.00),   # RIPOSTE      -- solid baseline (post-parry/deflect bonus deferred)
+    ("swordsman", 7): (1.10, 1.10),   # BLADE_DANCE  -- flowing hit (multi-hit deferred)
+    ("swordsman", 8): (0.60, 1.00),   # DISRUPT      -- low dmg (interrupt effect deferred)
+    ("swordsman", 9): (1.50, 0.90),   # VITAL_STRIKE -- precision finisher, slightly shorter reach
+
+    # KNIGHT_SPEAR -- doc gives QUICK_THRUST/POWER_THRUST/SWEEP_STRIKE hints;
+    # spear kit gets the highest range multipliers in the party by design
+    # (doc: "Longest melee reach in party").
+    ("knight_spear", 0):  (0.80, 1.30),   # QUICK_THRUST -- fast, longest base reach
+    ("knight_spear", 1):  (1.60, 1.20),   # POWER_THRUST -- slow, high dmg (knockback deferred)
+    ("knight_spear", 2):  (0.70, 1.00),   # SWEEP_STRIKE -- low dmg (footwork-debuff deferred)
+    ("knight_spear", 7):  (1.00, 1.10),   # SPINNING_STRIKE -- modest reach (multi-hit deferred)
+    ("knight_spear", 8):  (1.20, 1.00),   # FLANK_STRIKE -- solid dmg; naturally stacks with the
+                                           # stage-2 hitbox back-hit bonus if landed from behind
+    ("knight_spear", 11): (1.10, 1.50),   # PERFECT_REACH -- longest reach of any move in the party
+}
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  BOSS PHASE-1 MOVESET (Phase 3 stage 4b)
+# ─────────────────────────────────────────────────────────────────────────────
+# (damage_mult, range_mult, ignore_block, stagger_steps, knockback_dist, multi_target)
+# multi_target=True means the move hits every alive player within its
+# (range_mult-scaled) range, each resolved independently through the same
+# zone/parry/dodge/block pipeline as a single-target hit.
+BOSS_MOVE_SPECS: dict = {
+    BossAction.LIGHT_SLASH:    (0.70, 1.00, False, 0, 0.0, False),  # fast, low dmg, combo starter
+    BossAction.HEAVY_SLASH:    (1.60, 1.00, False, 0, 0.0, False),  # slow, high dmg, combo finisher
+    BossAction.THRUST:         (1.00, 1.50, False, 0, 0.0, False),  # longest reach of all attacks
+    BossAction.SWEEP:          (0.60, 1.00, False, 0, 0.0, True),   # wide arc, hits all in range
+    BossAction.MORDHAU_STRIKE: (1.50, 0.80, False, 4, 0.0, False),  # heavy stagger, armor-breaker
+    BossAction.POMMEL_STRIKE:  (0.70, 0.50, False, 2, 0.0, False),  # very close range, short stagger
+    BossAction.HALF_SWORD:     (1.00, 0.60, True,  0, 0.0, False),  # ignores block
+    BossAction.BIND:           (0.50, 0.70, False, 0, 8.0, False),  # low dmg, knocks target back
+    BossAction.DASH_ATTACK:    (1.00, 1.80, False, 0, 0.0, False),  # gap closer, extended range
+}
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  HITBOX ZONES (Phase 3 stage 2 — real 3D body-zone targeting)
+# ─────────────────────────────────────────────────────────────────────────────
+# Pure functions, no side effects, independently testable — resolve which
+# body zone an attack lands on and whether it's a back hit, given only
+# positions/heights/facing. Wired into both damage-application directions
+# (boss->player in _process_boss_action, player->boss in
+# _process_party_actions) so the exact same geometry rules apply either way.
+
+ZONE_HEAD, ZONE_CHEST, ZONE_WAIST, ZONE_LEGS, ZONE_FEET = (
+    "HEAD", "CHEST", "WAIST", "LEGS", "FEET",
+)
+
+
+def resolve_hitbox_zone(strike_height: float, target_z: float, target_h: float, cfg: "Config") -> str:
+    """Given an absolute strike height and a target's base z + standing
+    height, return which zone band the strike falls in. Height below the
+    target's feet or above their head still clamps to FEET/HEAD respectively
+    (e.g. a strike aimed above a crouching target's head still counts as a
+    headshot, not a miss -- zones don't create new ways to whiff an attack
+    that otherwise landed)."""
+    if target_h <= 1e-6:
+        return ZONE_CHEST
+    rel = (strike_height - target_z) / target_h
+    rel = float(np.clip(rel, 0.0, 1.0))
+    if rel >= cfg.ZONE_HEAD_BAND:
+        return ZONE_HEAD
+    if rel >= cfg.ZONE_CHEST_BAND:
+        return ZONE_CHEST
+    if rel >= cfg.ZONE_WAIST_BAND:
+        return ZONE_WAIST
+    if rel >= cfg.ZONE_LEGS_BAND:
+        return ZONE_LEGS
+    return ZONE_FEET
+
+
+def zone_damage_multiplier(zone: str, cfg: "Config") -> float:
+    return {
+        ZONE_HEAD:  cfg.ZONE_HEAD_MULT,
+        ZONE_CHEST: cfg.ZONE_CHEST_MULT,
+        ZONE_WAIST: cfg.ZONE_WAIST_MULT,
+        ZONE_LEGS:  cfg.ZONE_LEGS_MULT,
+        ZONE_FEET:  cfg.ZONE_FEET_MULT,
+    }[zone]
+
+
+def is_back_hit(
+    target_facing_x: float, target_facing_y: float,
+    attacker_x: float, attacker_y: float,
+    target_x: float, target_y: float,
+) -> bool:
+    """True if the attacker is roughly behind the target's facing direction.
+    Facing (0,0) (a target that has never moved) is treated as "no facing
+    info" -> never a back hit, rather than an arbitrary default direction."""
+    fmag = float(np.sqrt(target_facing_x ** 2 + target_facing_y ** 2))
+    if fmag < 1e-6:
+        return False
+    fx, fy = target_facing_x / fmag, target_facing_y / fmag
+    dx, dy = attacker_x - target_x, attacker_y - target_y
+    dmag = float(np.sqrt(dx ** 2 + dy ** 2))
+    if dmag < 1e-6:
+        return False
+    dx, dy = dx / dmag, dy / dmag
+    # dot(facing, dir_to_attacker) < 0 -> attacker is behind the target
+    return (fx * dx + fy * dy) < 0.0
+
+
+def resolve_hit(
+    attacker_x: float, attacker_y: float, attacker_z: float, attacker_h: float,
+    target_x: float, target_y: float, target_z: float, target_h: float,
+    target_facing_x: float, target_facing_y: float,
+    cfg: "Config",
+) -> tuple:
+    """Full hit resolution: returns (damage_multiplier, zone_name, is_back).
+    damage_multiplier already includes the back-hit bonus, if any."""
+    strike_height = attacker_z + attacker_h * cfg.STRIKE_HEIGHT_FRAC
+    zone = resolve_hitbox_zone(strike_height, target_z, target_h, cfg)
+    mult = zone_damage_multiplier(zone, cfg)
+    back = is_back_hit(target_facing_x, target_facing_y, attacker_x, attacker_y, target_x, target_y)
+    if back:
+        mult *= cfg.ZONE_BACKHIT_MULT
+    return mult, zone, back
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -348,7 +538,7 @@ class Config:
     # + 5 (recency) + 4 (combat_state) + 2 (phase5)
     # + 4*5 (SITH) + 2*5 (velocity) + 2*5 (lastmove) + 4 (mark) + 2*5 (pred)
     # = 5+45+20+1+5+5+4+2 + 20+10+10+4+10 = 87 + 54 = 141
-    OBS_SIZE                 : int   = 141
+    OBS_SIZE                 : int   = 160   # was 157; +3 for phase-3 boss moves (stage 4d)
 
     # Boss base stats (unchanged from Phase 5)
     BOSS_MAX_HP              : float = 500.0
@@ -424,6 +614,99 @@ class Config:
 
     # Arena
     ARENA_SIZE               : float = 100.0
+    ARENA_HEIGHT             : float = 40.0
+
+    # ── Hitbox zones (Phase 3 stage 2 — real 3D body-zone targeting) ──
+    PLAYER_STANDING_HEIGHT   : float = 2.0     # uniform across archetypes for now
+    BOSS_STANDING_HEIGHT     : float = 3.0
+    # Strike height = attacker.z + (attacker_height * STRIKE_HEIGHT_FRAC).
+    # Default 0.70 = a natural chest-height swing when both combatants are
+    # grounded (z=0). Raising your own z (MOVE_UP) raises your swing plane,
+    # aiming higher on the target; MOVE_DOWN aims lower. This is what gives
+    # the z-axis added in stage 1 real tactical meaning for combat, not
+    # just movement.
+    STRIKE_HEIGHT_FRAC       : float = 0.70
+    ZONE_HEAD_BAND           : float = 0.85    # >= this frac of target height -> HEAD
+    ZONE_CHEST_BAND          : float = 0.60    # >= this, < HEAD band -> CHEST
+    ZONE_WAIST_BAND          : float = 0.40    # >= this, < CHEST band -> WAIST
+    ZONE_LEGS_BAND           : float = 0.15    # >= this, < WAIST band -> LEGS
+    # below ZONE_LEGS_BAND -> FEET
+    ZONE_HEAD_MULT           : float = 2.00
+    ZONE_CHEST_MULT          : float = 1.00
+    ZONE_WAIST_MULT          : float = 0.85
+    ZONE_LEGS_MULT           : float = 0.70
+    ZONE_FEET_MULT           : float = 0.60
+    ZONE_BACKHIT_MULT        : float = 1.50    # multiplicative bonus on top of zone mult
+
+    # ── Player defense actions (Phase 3 stage 3) ──────────────────────
+    # Mirrors the boss's own PARRY/BLOCK/DODGE mechanics exactly, applied
+    # symmetrically to players. No stamina resource on the player side
+    # (players never had one) -- cooldown-gated instead, same pattern as
+    # the existing per-player skill cooldown (_skill_cd).
+    PLAYER_DODGE_IFRAMES         : int   = 2
+    PLAYER_DODGE_COOLDOWN        : int   = 8
+    PLAYER_BLOCK_DURATION        : int   = 6
+    PLAYER_BLOCK_COOLDOWN        : int   = 4
+    PLAYER_BLOCK_DAMAGE_REDUCTION: float = 0.60
+    PLAYER_PARRY_WINDOW          : int   = 3
+    PLAYER_PARRY_COOLDOWN        : int   = 12
+    PLAYER_PARRY_COUNTER_DMG     : float = 25.0   # flat -- players have no phase scaling
+    REWARD_GOT_PARRIED           : float = -1.0   # boss penalty when a player successfully parries it
+
+    # ── Barehand mode (Phase 3 stage 3) — triggered by PLAYERS, per design ──
+    # Sequence: 3 consecutive player parry successes -> sword_arm_active
+    # pulses for 1 step (existing DisarmTracker logic, now correctly keyed
+    # off player parries after the stage-3 fix) -> if a player's attack
+    # lands on the boss during that exact pulse step, the boss is disarmed.
+    DISARM_REARM_STEPS           : int   = 10     # steps until the boss re-arms
+    DISARM_DAMAGE_MULT           : float = 0.50   # boss ATTACK damage while disarmed
+
+    # ── Phase 2 boss additions (Phase 3 stage 4c) ─────────────────────
+    PHANTOM_READ_LEAD_STEPS      : int   = 3      # how many steps ahead velocity is projected
+    HABIT_PUNISH_DMG_MULT        : float = 1.20
+    HABIT_PUNISH_RANGE_MULT      : float = 1.00
+    PHASE_SHIFT_DURATION         : int   = 2      # steps of intangibility, replaces BLOCK in phase 2+
+    PHASE_SHIFT_REPOSITION_DIST  : float = 15.0
+    DIMENSIONAL_SLASH_DMG_MULT   : float = 1.30
+    DIMENSIONAL_SLASH_RANGE_MULT : float = 1.00
+    AURA_DURATION                : int   = 6
+    AURA_DMG_BONUS                : float = 0.20  # +20% while active
+    AURA_RANGE_BONUS               : float = 0.30 # +30% while active
+    AURA_SLASH_DMG_MULT           : float = 1.60  # before the aura's own bonus stacks on top
+    AURA_SLASH_RANGE_MULT         : float = 1.20
+
+    # ── Phase 3 boss additions (Phase 3 stage 4d) — z-axis reinterpretation
+    # of the design doc's W-axis content, per the doc's own explicit
+    # fallback clause ("Phase 3 stays as dimensional phasing... acceptable
+    # and the design supports it" if true 4D math is skipped).
+    W_SHIFT_DURATION              : int   = 3     # untargetable steps (longer than PHASE_SHIFT's 2)
+    W_SHIFT_REPOSITION_DIST       : float = 15.0
+    W_SHIFT_INVOLUNTARY_HP_FRAC   : float = 0.05  # below this HP frac, W_SHIFT can trigger involuntarily
+    W_SHIFT_INVOLUNTARY_COOLDOWN  : int   = 15    # steps between involuntary triggers
+    DIMENSIONAL_REPOSITION_STAMINA_COST : float = 20.0
+    HYPERPLANE_SLASH_DMG_MULT     : float = 1.40
+    HYPERPLANE_SLASH_RANGE_MULT   : float = 1.00
+    HYPERPLANE_SLASH_Z_TOLERANCE  : float = 5.0   # target must be within this z-distance of the boss
+
+    # ── SPLIT_DAMAGE / PHASE_THROUGH (Phase 3 stage 5) ────────────────
+    # Passive properties auto-applied to EVERY boss attack while in
+    # phase 3 -- not chosen actions, per the design doc ("Phase-through
+    # probability and split damage auto-apply to every attack"). Both
+    # scale with HP loss across four bands within the 20%->0% phase-3
+    # window.
+    #
+    # SPLIT_DAMAGE: a fraction of each hit becomes "dimensional" damage
+    # that bypasses armor entirely (physical armor can't stop a tear in
+    # dimensional fabric). Mage nullifies the dimensional portion --
+    # implemented as a passive archetype trait rather than a chosen
+    # ability, since mage has no distinct action space.
+    # PHASE_THROUGH: per-hit probability the attack ignores the target's
+    # armor_reduction entirely. Redefined from the doc's "phases through
+    # block/parry" because players' BLOCK is a stage-3 action with its own
+    # explicit handling; armor is the always-on mitigation this can
+    # meaningfully bypass.
+    SPLIT_DAMAGE_BANDS   : tuple = ((0.15, 0.20), (0.10, 0.35), (0.05, 0.50), (0.00, 0.65))
+    PHASE_THROUGH_BANDS  : tuple = ((0.15, 0.20), (0.10, 0.40), (0.05, 0.60), (0.00, 0.80))
     START_MARGIN             : float = 15.0
     MIN_START_DIST           : float = 20.0
     MAX_START_DIST           : float = 60.0
@@ -618,8 +901,8 @@ _RL_ACTION_BUCKET_BY_ARCHETYPE: dict[str, dict[int, str]] = {
         2:  "ATTACK",       # OVERHEAD_SMASH
         3:  "SKILL",        # TAUNT
         4:  "MOVE_TOWARD",  # INTERVENE
-        5:  "MOVE_TOWARD",  # GROUND_STANCE
-        6:  "MOVE_TOWARD",  # PARRY
+        5:  "BLOCK",        # GROUND_STANCE — NEW, stage 3 (was MOVE_TOWARD)
+        6:  "PARRY",        # PARRY — NEW, stage 3 (was MOVE_TOWARD)
         7:  "ATTACK",       # COUNTER_STRIKE
         8:  "ATTACK",       # CHALLENGE → reclassified from SKILL; avoids TAUNT duplicate
         9:  "MOVE_TOWARD",  # SHIELD_WALL
@@ -632,8 +915,8 @@ _RL_ACTION_BUCKET_BY_ARCHETYPE: dict[str, dict[int, str]] = {
         1:  "ATTACK",       # THRUST
         2:  "ATTACK",       # RIPOSTE
         3:  "MOVE_TOWARD",  # FEINT
-        4:  "MOVE_TOWARD",  # DEFLECT
-        5:  "KITE",         # SIDESTEP
+        4:  "PARRY",        # DEFLECT — NEW, stage 3 (was MOVE_TOWARD)
+        5:  "DODGE",        # SIDESTEP — NEW, stage 3 (was KITE)
         6:  "SKILL",        # EXPOSE
         7:  "ATTACK",       # BLADE_DANCE
         8:  "ATTACK",       # DISRUPT
@@ -653,17 +936,17 @@ _RL_ACTION_BUCKET_BY_ARCHETYPE: dict[str, dict[int, str]] = {
         8:  "ATTACK",       # GUARD_BREAK
         9:  "ATTACK",       # WAR_CRY → reclassified from SKILL; BIND (idx 7) is the unique skill
         10: "ATTACK",       # COUNTER_CLEAVE
-        11: "MOVE_TOWARD",  # SWORDMASTERS_EYE
+        11: "PARRY",        # SWORDMASTERS_EYE — NEW, stage 3 (was MOVE_TOWARD)
     },
     # KNIGHT_SPEAR — 12 actions
     "knight_spear": {
         0:  "ATTACK",       # QUICK_THRUST
         1:  "ATTACK",       # POWER_THRUST
         2:  "ATTACK",       # SWEEP_STRIKE
-        3:  "KITE",         # VAULT
-        4:  "MOVE_TOWARD",  # DEFLECT
+        3:  "DODGE",        # VAULT — NEW, stage 3 (was KITE)
+        4:  "PARRY",        # DEFLECT — NEW, stage 3 (was MOVE_TOWARD)
         5:  "MOVE_TOWARD",  # ZONE_CONTROL
-        6:  "KITE",         # REPEL
+        6:  "BLOCK",        # REPEL — NEW, stage 3 (was KITE)
         7:  "ATTACK",       # SPINNING_STRIKE
         8:  "ATTACK",       # FLANK_STRIKE
         9:  "SKILL",        # PINDOWN
@@ -671,7 +954,7 @@ _RL_ACTION_BUCKET_BY_ARCHETYPE: dict[str, dict[int, str]] = {
         11: "ATTACK",       # PERFECT_REACH
     },
     # Non-melee archetypes: safety fallback (scripted path runs in practice)
-    "archer":  {i: "ATTACK" for i in range(11)},
+    "archer":  {**{i: "ATTACK" for i in range(11)}, 6: "DODGE"},  # EVASIVE_ROLL — NEW, stage 3
     "priest":  {i: "MOVE_TOWARD" for i in range(12)},
     "mage":    {i: "ATTACK" for i in range(13)},
 }
@@ -707,13 +990,23 @@ class PartyPlayer:
         self.hp     = self.stats.max_hp
         self.x      = x
         self.y      = y
+        self.z      : float = 0.0                    # NEW — 3D migration
         self.rng    = rng if rng is not None else np.random.default_rng()
         self._skill_cd  : int   = 0
         # Phase 6: velocity and last-move direction
         self.vx         : float = 0.0
         self.vy         : float = 0.0
+        self.vz         : float = 0.0                # NEW — 3D migration
         self.last_dx    : float = 0.0  # last non-zero move direction (unit vector x)
         self.last_dy    : float = 0.0  # last non-zero move direction (unit vector y)
+        # Phase 3 stage 3: real defense actions (mirrors boss's own state fields)
+        self.parry_window    : int = 0
+        self.parry_cooldown  : int = 0
+        self.block_active    : int = 0
+        self.block_cooldown  : int = 0
+        self.dodge_iframes   : int = 0
+        self.dodge_cooldown  : int = 0
+        self.stagger_steps   : int = 0   # NEW — boss stagger effects, stage 4b
         # SITH buffer tracks normalized distance to boss over time
         self.sith       : SITHBuffer = SITHBuffer()
 
@@ -721,11 +1014,20 @@ class PartyPlayer:
         self.hp        = self.stats.max_hp
         self.x         = x
         self.y         = y
+        self.z         = 0.0                          # NEW — 3D migration
         self._skill_cd = 0
         self.vx        = 0.0
         self.vy        = 0.0
+        self.vz        = 0.0                          # NEW — 3D migration
         self.last_dx   = 0.0
         self.last_dy   = 0.0
+        self.parry_window   = 0
+        self.parry_cooldown = 0
+        self.block_active   = 0
+        self.block_cooldown = 0
+        self.dodge_iframes  = 0
+        self.dodge_cooldown = 0
+        self.stagger_steps  = 0   # NEW — boss stagger effects, stage 4b
         self.sith.reset()
         if rng is not None:
             self.rng = rng
@@ -741,43 +1043,67 @@ class PartyPlayer:
         if self._skill_cd > 0:
             self._skill_cd -= 1
 
+    def tick_defenses(self) -> None:
+        """Decrement player defense windows/cooldowns -- mirrors the boss's
+        own per-step ticking of parry_window/block_active/dodge_iframes/
+        cooldowns. Called once per player per act() call."""
+        if self.parry_window > 0:
+            self.parry_window -= 1
+        if self.parry_cooldown > 0:
+            self.parry_cooldown -= 1
+        if self.block_active > 0:
+            self.block_active -= 1
+        if self.block_cooldown > 0:
+            self.block_cooldown -= 1
+        if self.dodge_iframes > 0:
+            self.dodge_iframes -= 1
+        if self.dodge_cooldown > 0:
+            self.dodge_cooldown -= 1
+        if self.stagger_steps > 0:      # NEW — boss stagger effects, stage 4b
+            self.stagger_steps -= 1
+
     @property
     def skill_cd_normalized(self) -> float:
         return float(np.clip(
             self._skill_cd / max(self.stats.skill_cooldown, 1), 0.0, 1.0
         ))
 
-    def get_distance_to(self, bx: float, by: float) -> float:
-        return float(np.sqrt((self.x - bx) ** 2 + (self.y - by) ** 2))
+    def get_distance_to(self, bx: float, by: float, bz: float = 0.0) -> float:
+        return float(np.sqrt((self.x - bx) ** 2 + (self.y - by) ** 2 + (self.z - bz) ** 2))
 
-    def _move_toward(self, bx: float, by: float) -> None:
-        dist = self.get_distance_to(bx, by)
+    def _move_toward(self, bx: float, by: float, bz: float = 0.0) -> None:
+        dist = self.get_distance_to(bx, by, bz)
         if dist < 1e-6:
             return
         dx = (bx - self.x) / dist
         dy = (by - self.y) / dist
-        prev_x, prev_y = self.x, self.y
+        dz = (bz - self.z) / dist
+        prev_x, prev_y, prev_z = self.x, self.y, self.z
         self.x = float(np.clip(self.x + dx * self.stats.speed, 0.0, self.cfg.ARENA_SIZE))
         self.y = float(np.clip(self.y + dy * self.stats.speed, 0.0, self.cfg.ARENA_SIZE))
-        self._update_velocity(prev_x, prev_y)
+        self.z = float(np.clip(self.z + dz * self.stats.speed, 0.0, self.cfg.ARENA_HEIGHT))
+        self._update_velocity(prev_x, prev_y, prev_z)
 
-    def _move_away(self, bx: float, by: float) -> None:
-        dist = self.get_distance_to(bx, by)
-        prev_x, prev_y = self.x, self.y
+    def _move_away(self, bx: float, by: float, bz: float = 0.0) -> None:
+        dist = self.get_distance_to(bx, by, bz)
+        prev_x, prev_y, prev_z = self.x, self.y, self.z
         if dist < 1e-6:
             self.x = float(np.clip(self.x + self.stats.speed, 0.0, self.cfg.ARENA_SIZE))
         else:
             dx = (self.x - bx) / dist
             dy = (self.y - by) / dist
+            dz = (self.z - bz) / dist
             self.x = float(np.clip(self.x + dx * self.stats.speed, 0.0, self.cfg.ARENA_SIZE))
             self.y = float(np.clip(self.y + dy * self.stats.speed, 0.0, self.cfg.ARENA_SIZE))
-        self._update_velocity(prev_x, prev_y)
+            self.z = float(np.clip(self.z + dz * self.stats.speed, 0.0, self.cfg.ARENA_HEIGHT))
+        self._update_velocity(prev_x, prev_y, prev_z)
 
-    def _update_velocity(self, prev_x: float, prev_y: float) -> None:
-        """Update vx/vy and last_dx/last_dy from position delta."""
+    def _update_velocity(self, prev_x: float, prev_y: float, prev_z: float = 0.0) -> None:
+        """Update vx/vy/vz and last_dx/last_dy from position delta."""
         self.vx = self.x - prev_x
         self.vy = self.y - prev_y
-        mag = float(np.sqrt(self.vx ** 2 + self.vy ** 2))
+        self.vz = self.z - prev_z
+        mag = float(np.sqrt(self.vx ** 2 + self.vy ** 2 + self.vz ** 2))
         if mag > 1e-6:
             self.last_dx = self.vx / mag
             self.last_dy = self.vy / mag
@@ -791,6 +1117,7 @@ class PartyPlayer:
         self,
         bx: float,
         by: float,
+        bz: float = 0.0,
         rl_action: Optional[int] = None,
         rl_archetype: Optional[str] = None,
     ) -> tuple[bool, float, bool, float]:
@@ -799,8 +1126,8 @@ class PartyPlayer:
 
         Parameters
         ----------
-        bx, by : float
-            Current boss position.
+        bx, by, bz : float
+            Current boss position (bz NEW — 3D migration).
         rl_action : int or None
             When None (default) the original scripted AI runs unchanged.
             When an int, deterministic bucket dispatch is used instead:
@@ -820,7 +1147,14 @@ class PartyPlayer:
         bonus_dmg   = 0.0
 
         self.tick_skill()
-        dist = self.get_distance_to(bx, by)
+        self.tick_defenses()
+        dist = self.get_distance_to(bx, by, bz)
+
+        if self.stagger_steps > 0:
+            # NEW — boss stagger effects, stage 4b: interrupted, no action
+            # this step (still counted as "acted" with zero effect, not a
+            # crash/skip -- matches how a real stagger would feel in-game).
+            return attacked, normal_dmg, skill_fired, bonus_dmg
 
         if rl_action is not None:
             # ── RL-controlled branch ─────────────────────────────────────────
@@ -837,22 +1171,42 @@ class PartyPlayer:
                     bonus_dmg   = self.stats.skill_dmg
                     # Swordsman/knight skill includes a dash-in
                     if self.role in (PlayerRole.SWORDSMAN, PlayerRole.TANK):
-                        self._move_toward(bx, by)
+                        self._move_toward(bx, by, bz)
                 else:
                     # Cooldown active — fall back to MOVE_TOWARD (passive)
-                    self._move_toward(bx, by)
+                    self._move_toward(bx, by, bz)
 
             elif bucket == "ATTACK":
-                self._move_toward(bx, by)
-                if dist <= self.stats.attack_range:
+                self._move_toward(bx, by, bz)
+                dmg_mult, range_mult = ATTACK_MOVE_MULTIPLIERS.get(
+                    (arch_key, rl_action), (1.00, 1.00)
+                )
+                if dist <= self.stats.attack_range * range_mult:
                     attacked   = True
-                    normal_dmg = self.stats.attack_dmg
+                    normal_dmg = self.stats.attack_dmg * dmg_mult
 
             elif bucket == "KITE":
-                self._move_away(bx, by)
+                self._move_away(bx, by, bz)
+
+            elif bucket == "PARRY":
+                if self.parry_cooldown == 0:
+                    self.parry_window   = self.cfg.PLAYER_PARRY_WINDOW
+                    self.parry_cooldown = self.cfg.PLAYER_PARRY_COOLDOWN
+                # else: on cooldown, action does nothing this step (stands still)
+
+            elif bucket == "BLOCK":
+                if self.block_cooldown == 0:
+                    self.block_active   = self.cfg.PLAYER_BLOCK_DURATION
+                    self.block_cooldown = self.cfg.PLAYER_BLOCK_COOLDOWN
+
+            elif bucket == "DODGE":
+                if self.dodge_cooldown == 0:
+                    self.dodge_iframes  = self.cfg.PLAYER_DODGE_IFRAMES
+                    self.dodge_cooldown = self.cfg.PLAYER_DODGE_COOLDOWN
+                    self._move_away(bx, by, bz)   # dodge = i-frames + reposition, mirrors boss's own dodge
 
             else:  # MOVE_TOWARD (includes unknown bucket strings)
-                self._move_toward(bx, by)
+                self._move_toward(bx, by, bz)
 
             # ── Debug instrumentation (silences after _RL_DEBUG_MAX calls) ──
             _RL_DEBUG_CALL_COUNT += 1
@@ -875,7 +1229,7 @@ class PartyPlayer:
                 skill_fired = True
                 self.use_skill()
                 if self.role == PlayerRole.SWORDSMAN:
-                    self._move_toward(bx, by)
+                    self._move_toward(bx, by, bz)
                     bonus_dmg = self.stats.skill_dmg
                 elif self.role == PlayerRole.MAGE:
                     bonus_dmg = self.stats.skill_dmg
@@ -893,7 +1247,7 @@ class PartyPlayer:
                 if self.role == PlayerRole.MAGE:
                     kite_dist = self.stats.attack_range * self.cfg.MAGE_KITE_THRESHOLD
                     if dist < kite_dist:
-                        self._move_away(bx, by)
+                        self._move_away(bx, by, bz)
                         if intent == "attack":
                             attacked   = True
                             normal_dmg = self.stats.attack_dmg
@@ -901,14 +1255,14 @@ class PartyPlayer:
                         attacked   = True
                         normal_dmg = self.stats.attack_dmg
                     else:
-                        self._move_toward(bx, by)
+                        self._move_toward(bx, by, bz)
                 else:
                     if intent == "attack":
                         attacked   = True
                         normal_dmg = self.stats.attack_dmg
-                        self._move_toward(bx, by)
+                        self._move_toward(bx, by, bz)
                     else:
-                        self._move_toward(bx, by)
+                        self._move_toward(bx, by, bz)
 
         # ── RL-path print: fires only when rl_action was used ──────────────
         if rl_action is not None and _RL_DEBUG_CALL_COUNT <= _RL_DEBUG_MAX:
@@ -984,6 +1338,7 @@ class BossEnv(gym.Env):
         # Boss state
         self.boss_x               : float = 50.0
         self.boss_y               : float = 50.0
+        self.boss_z               : float = 0.0    # NEW — 3D migration
         self.boss_hp              : float = self.boss_max_hp
         self.boss_phase           : int   = self.cfg.BOSS_MIN_PHASE
         self.current_step         : int   = 0
@@ -999,7 +1354,18 @@ class BossEnv(gym.Env):
         self.block_active         : int   = 0
         self.parry_window         : int   = 0
         self.parry_cooldown       : int   = 0
-        self._last_move_vec       : np.ndarray = np.array([1.0, 0.0])
+        self.is_disarmed          : bool  = False   # NEW — barehand mode, stage 3
+        self._disarm_rearm_timer  : int   = 0       # NEW — barehand mode, stage 3
+        # Phase 2 boss additions (Phase 3 stage 4c)
+        self._phantom_active      : bool  = False
+        self._phantom_pred_x      : float = 0.0
+        self._phantom_pred_y      : float = 0.0
+        self._dodge_dir_history   : dict  = {}      # slot_idx -> list of quantized dodge directions
+        self._phase_shift_steps   : int   = 0       # >0 while intangible
+        self._aura_active         : bool  = False
+        self._aura_steps          : int   = 0
+        self._w_shift_involuntary_cooldown : int = 0   # NEW — stage 4d
+        self._last_move_vec       : np.ndarray = np.array([1.0, 0.0, 0.0])
         self._taunt_target_idx    : int   = -1
         self._taunt_remaining     : int   = 0
         self._parry_was_open      : bool  = False
@@ -1036,6 +1402,15 @@ class BossEnv(gym.Env):
         self._ep_dmg_to_tanks      : float = 0.0
         self._ep_dmg_to_swordsmen  : float = 0.0
         self._ep_dmg_to_mages      : float = 0.0
+        self._ep_boss_headshots    : int   = 0    # NEW — hitbox zones, stage 2
+        self._ep_boss_backhits     : int   = 0    # NEW — hitbox zones, stage 2
+        self._ep_player_headshots  : int   = 0    # NEW — hitbox zones, stage 2
+        self._ep_player_backhits   : int   = 0    # NEW — hitbox zones, stage 2
+        self._ep_player_parry_successes : int   = 0   # NEW — real player defense, stage 3
+        self._ep_player_dodge_successes : int   = 0   # NEW — real player defense, stage 3
+        self._ep_player_dmg_absorbed    : float = 0.0 # NEW — real player defense, stage 3
+        self._ep_dimensional_dmg_dealt  : float = 0.0 # NEW — SPLIT_DAMAGE, stage 5
+        self._ep_phase_through_hits     : int   = 0   # NEW — PHASE_THROUGH, stage 5
         self._ep_target_switches   : int   = 0
         self._ep_attack_spam_steps : int   = 0
         self._ep_move_steps        : int   = 0
@@ -1067,9 +1442,12 @@ class BossEnv(gym.Env):
 
     @property
     def current_attack_damage(self) -> float:
-        if self.boss_phase == 3: return self.cfg.PHASE3_ATTACK_DMG * self.cfg.BOSS_STAT_SCALE
-        if self.boss_phase == 2: return self.cfg.PHASE2_ATTACK_DMG * self.cfg.BOSS_STAT_SCALE
-        return self.cfg.PHASE1_ATTACK_DMG * self.cfg.BOSS_STAT_SCALE
+        if self.boss_phase == 3: base = self.cfg.PHASE3_ATTACK_DMG * self.cfg.BOSS_STAT_SCALE
+        elif self.boss_phase == 2: base = self.cfg.PHASE2_ATTACK_DMG * self.cfg.BOSS_STAT_SCALE
+        else: base = self.cfg.PHASE1_ATTACK_DMG * self.cfg.BOSS_STAT_SCALE
+        if self.is_disarmed:   # NEW — barehand mode, stage 3
+            base *= self.cfg.DISARM_DAMAGE_MULT
+        return base
 
     @property
     def current_attack_cooldown(self) -> int:
@@ -1166,7 +1544,7 @@ class BossEnv(gym.Env):
         return None
 
     def distance_to(self, player: PartyPlayer) -> float:
-        return player.get_distance_to(self.boss_x, self.boss_y)
+        return player.get_distance_to(self.boss_x, self.boss_y, self.boss_z)
 
     def nearest_alive_distance(self) -> float:
         alive = self.alive_players
@@ -1359,6 +1737,16 @@ class BossEnv(gym.Env):
             "ep_dmg_to_tanks"      : self._ep_dmg_to_tanks,
             "ep_dmg_to_swordsmen"  : self._ep_dmg_to_swordsmen,
             "ep_dmg_to_mages"      : self._ep_dmg_to_mages,
+            "ep_boss_headshots"    : self._ep_boss_headshots,     # NEW — hitbox zones, stage 2
+            "ep_boss_backhits"     : self._ep_boss_backhits,      # NEW — hitbox zones, stage 2
+            "ep_player_headshots"  : self._ep_player_headshots,   # NEW — hitbox zones, stage 2
+            "ep_player_backhits"   : self._ep_player_backhits,    # NEW — hitbox zones, stage 2
+            "ep_player_parry_successes" : self._ep_player_parry_successes, # NEW — stage 3
+            "ep_player_dodge_successes" : self._ep_player_dodge_successes, # NEW — stage 3
+            "ep_player_dmg_absorbed"    : self._ep_player_dmg_absorbed,    # NEW — stage 3
+            "ep_dimensional_dmg_dealt"  : self._ep_dimensional_dmg_dealt,  # NEW — stage 5
+            "ep_phase_through_hits"     : self._ep_phase_through_hits,     # NEW — stage 5
+            "is_disarmed"               : self.is_disarmed,                # NEW — stage 3
             "ep_target_switches"   : self._ep_target_switches,
             "ep_attack_spam_steps" : self._ep_attack_spam_steps,
             "ep_move_steps"        : self._ep_move_steps,
@@ -1436,6 +1824,27 @@ class BossEnv(gym.Env):
             self.dodge_cooldown -= 1
         if self.dodge_iframes > 0:
             self.dodge_iframes -= 1
+        if self._disarm_rearm_timer > 0:              # NEW — barehand mode, stage 3
+            self._disarm_rearm_timer -= 1
+            if self._disarm_rearm_timer == 0:
+                self.is_disarmed = False
+        if self._phase_shift_steps > 0:                # NEW — stage 4c
+            self._phase_shift_steps -= 1
+        if self._aura_steps > 0:                        # NEW — stage 4c
+            self._aura_steps -= 1
+            if self._aura_steps == 0:
+                self._aura_active = False
+        if self._w_shift_involuntary_cooldown > 0:       # NEW — stage 4d
+            self._w_shift_involuntary_cooldown -= 1
+        if (self.boss_phase == 3
+                and self.boss_hp / self.cfg.BOSS_MAX_HP <= self.cfg.W_SHIFT_INVOLUNTARY_HP_FRAC
+                and self._w_shift_involuntary_cooldown == 0
+                and self._phase_shift_steps == 0):
+            # NEW — stage 4d: "becomes involuntary at very low HP" — the
+            # boss shifts on its own, no action choice involved, same
+            # untargetable+reposition effect as the deliberate W_SHIFT.
+            self._phase_shift_steps            = self.cfg.W_SHIFT_DURATION
+            self._w_shift_involuntary_cooldown = self.cfg.W_SHIFT_INVOLUNTARY_COOLDOWN
         if self.block_active > 0:
             self.block_active -= 1
             self.boss_stamina = max(
@@ -1552,67 +1961,263 @@ class BossEnv(gym.Env):
 
     # ── Boss action processing ────────────────────────────────────────
 
+    def _quantize_direction(self, dx: float, dy: float) -> Optional[str]:
+        """8-way compass quantization of a movement direction, matching the
+        same N/S/E/W/NE/NW/SE/SW angles as the boss's own ACTION_VECTORS.
+        Returns None for a near-zero vector (no real direction to record)."""
+        mag = float(np.sqrt(dx * dx + dy * dy))
+        if mag < 1e-6:
+            return None
+        angle = float(np.degrees(np.arctan2(dy, dx)) % 360)
+        directions = ["E", "NE", "N", "NW", "W", "SW", "S", "SE"]
+        idx = int(((angle + 22.5) % 360) // 45)
+        return directions[idx]
+
+    def _record_dodge_direction(self, slot_idx: int, dx: float, dy: float) -> None:
+        """NEW — stage 4c: track a player's recent dodge directions so
+        HABIT_PUNISH can detect a repeated (predictable) escape direction."""
+        label = self._quantize_direction(dx, dy)
+        if label is None:
+            return
+        hist = self._dodge_dir_history.setdefault(slot_idx, [])
+        hist.append(label)
+        if len(hist) > 3:
+            hist.pop(0)
+
+    def _has_dodge_habit(self, slot_idx: int) -> bool:
+        """True if this player's last two recorded dodges went the same
+        direction -- the precondition HABIT_PUNISH needs to land."""
+        hist = self._dodge_dir_history.get(slot_idx, [])
+        return len(hist) >= 2 and hist[-1] == hist[-2]
+
+    def _phase3_band_value(self, bands: tuple) -> float:
+        """NEW — stage 5: resolve an HP-banded scalar for phase-3 passives.
+        bands is ((hp_frac_threshold, value), ...) in descending threshold
+        order; returns the value for the first threshold at or below the
+        boss's current HP fraction. Returns 0.0 outside phase 3."""
+        if self.boss_phase != 3:
+            return 0.0
+        hp_frac = self.boss_hp / self.cfg.BOSS_MAX_HP
+        for threshold, value in bands:
+            if hp_frac >= threshold:
+                return value
+        return bands[-1][1]
+
+    def _execute_boss_strike(
+        self,
+        dmg_mult: float = 1.0,
+        range_mult: float = 1.0,
+        ignore_block: bool = False,
+        stagger_steps: int = 0,
+        knockback_dist: float = 0.0,
+        multi_target: bool = False,
+        require_habit: bool = False,
+        force_backhit: bool = False,
+        require_z_match: bool = False,
+    ) -> float:
+        """Shared strike-resolution logic for the boss's generic ATTACK and
+        every named Phase-1/Phase-2 move (Phase 3 stages 4b/4c). Refactored
+        out of the original single-target-only ATTACK branch so all moves
+        share one tested code path instead of near-duplicate copies.
+        Returns the reward delta.
+
+        multi_target=True (SWEEP) resolves every alive player within range
+        independently through the same zone/parry/dodge/block pipeline as a
+        single-target hit -- one player parrying doesn't block damage to
+        the others.
+
+        require_habit=True (HABIT_PUNISH) only proceeds against a target
+        that has dodged the same direction 2+ times recently -- otherwise
+        treated as a miss, same as an out-of-range attack.
+
+        force_backhit=True (DIMENSIONAL_SLASH) always resolves as an
+        "unexpected angle" hit regardless of the target's actual facing.
+
+        require_z_match=True (HYPERPLANE_SLASH) only hits targets whose z
+        is within HYPERPLANE_SLASH_Z_TOLERANCE of the boss's own z -- the
+        z-axis reinterpretation of the doc's "only hits players in matching
+        W state", using the real vertical axis built in stage 1.
+
+        If a PHANTOM_READ is active, the range check for THIS strike (only)
+        uses the predicted position instead of the boss's live position --
+        the flag is consumed here regardless of whether the strike lands.
+        If AURA_ACTIVATE is active, dmg_mult/range_mult get its passive
+        bonus stacked on top of whatever this specific move already has.
+        """
+        reward = 0.0
+        self._ep_attacks_attempted += 1
+
+        if self._aura_active:   # NEW — stage 4c: passive bonus while active
+            dmg_mult   *= (1.0 + self.cfg.AURA_DMG_BONUS)
+            range_mult *= (1.0 + self.cfg.AURA_RANGE_BONUS)
+
+        effective_range = self.cfg.BOSS_ATTACK_RANGE * range_mult
+
+        # NEW — stage 4c: PHANTOM_READ overrides the origin used for the
+        # RANGE CHECK only (not the zone/hitbox geometry of the actual
+        # strike, which still resolves from the boss's real position).
+        if self._phantom_active:
+            origin_x, origin_y, origin_z = self._phantom_pred_x, self._phantom_pred_y, self.boss_z
+        else:
+            origin_x, origin_y, origin_z = self.boss_x, self.boss_y, self.boss_z
+        self._phantom_active = False   # one-shot, consumed regardless of outcome
+
+        def _dist_from_origin(p) -> float:
+            return float(np.sqrt((p.x - origin_x) ** 2 + (p.y - origin_y) ** 2 + (p.z - origin_z) ** 2))
+
+        if multi_target:
+            targets = [p for p in self.alive_players if _dist_from_origin(p) <= effective_range]
+        else:
+            tgt = self.target
+            if require_habit and tgt is not None and not self._has_dodge_habit(self.party.index(tgt)):
+                tgt = None   # NEW — stage 4c: HABIT_PUNISH needs an established habit to land
+            targets = ([tgt] if tgt is not None
+                       and _dist_from_origin(tgt) <= effective_range else [])
+
+        if require_z_match:   # NEW — stage 4d: HYPERPLANE_SLASH z-band gate
+            targets = [p for p in targets
+                       if abs(p.z - self.boss_z) <= self.cfg.HYPERPLANE_SLASH_Z_TOLERANCE]
+
+        if self.boss_attack_cooldown > 0 or self.block_active > 0 or not targets:
+            reward += self.cfg.REWARD_MISSED_ATTACK
+            self._ep_attack_spam_steps += 1
+            self._steps_since_attack = 0
+            return reward
+
+        self.boss_attack_cooldown = self.current_attack_cooldown
+        self._steps_since_attack  = 0
+
+        for tgt in targets:
+            raw_dmg  = self.current_attack_damage * dmg_mult
+            zone_mult, hit_zone, was_backhit = resolve_hit(
+                self.boss_x, self.boss_y, self.boss_z, self.cfg.BOSS_STANDING_HEIGHT,
+                tgt.x, tgt.y, tgt.z, self.cfg.PLAYER_STANDING_HEIGHT,
+                tgt.last_dx, tgt.last_dy,
+                self.cfg,
+            )
+            if force_backhit and not was_backhit:   # NEW — stage 4c: DIMENSIONAL_SLASH
+                zone_mult *= self.cfg.ZONE_BACKHIT_MULT
+                was_backhit = True
+            zoned_dmg = raw_dmg * zone_mult
+            if hit_zone == ZONE_HEAD:
+                self._ep_boss_headshots += 1
+            if was_backhit:
+                self._ep_boss_backhits += 1
+
+            # ── Player defense (Phase 3 stage 3) ─────────────────────────
+            if tgt.parry_window > 0:
+                tgt.parry_window   = 0
+                tgt.parry_cooldown = self.cfg.PLAYER_PARRY_COOLDOWN
+                self.boss_hp       = max(0.0, self.boss_hp - self.cfg.PLAYER_PARRY_COUNTER_DMG)
+                reward            += self.cfg.REWARD_GOT_PARRIED
+                self._ep_player_parry_successes += 1
+                continue
+            if tgt.dodge_iframes > 0:
+                self._ep_player_dodge_successes += 1
+                continue
+            if tgt.block_active > 0 and not ignore_block:   # HALF_SWORD: ignore_block=True
+                absorbed  = zoned_dmg * self.cfg.PLAYER_BLOCK_DAMAGE_REDUCTION
+                zoned_dmg = zoned_dmg - absorbed
+                self._ep_player_dmg_absorbed += absorbed
+
+            # ── SPLIT_DAMAGE / PHASE_THROUGH (Phase 3 stage 5) ───────────
+            # Both are passive and auto-apply to every phase-3 attack;
+            # _phase3_band_value() returns 0.0 outside phase 3, so phases
+            # 1-2 are completely unaffected by this block.
+            split_frac = self._phase3_band_value(self.cfg.SPLIT_DAMAGE_BANDS)
+            phase_through_chance = self._phase3_band_value(self.cfg.PHASE_THROUGH_BANDS)
+
+            dimensional_dmg = zoned_dmg * split_frac
+            physical_dmg    = zoned_dmg - dimensional_dmg
+            if tgt.role == PlayerRole.MAGE:
+                # Mage nullifies the dimensional portion (passive trait --
+                # mage has no distinct action space to make this a choice).
+                dimensional_dmg = 0.0
+
+            if phase_through_chance > 0.0 and float(self.np_random.random()) < phase_through_chance:
+                # PHASE_THROUGH: ignores armor entirely for this hit.
+                tgt.hp = max(0.0, tgt.hp - (physical_dmg + dimensional_dmg))
+                actual = physical_dmg + dimensional_dmg
+                self._ep_phase_through_hits += 1
+            else:
+                # Physical portion goes through armor; dimensional bypasses it.
+                actual = tgt.take_damage(physical_dmg)
+                if dimensional_dmg > 0.0:
+                    tgt.hp = max(0.0, tgt.hp - dimensional_dmg)
+                    actual += dimensional_dmg
+            self._ep_dimensional_dmg_dealt += dimensional_dmg
+            reward  += actual * self.cfg.REWARD_DEAL_DAMAGE
+            self._ep_damage_dealt   += actual
+            self._ep_attacks_landed += 1
+
+            # COMPOSURE: boss landed a hit → discipline rises
+            self._composure = min(1.0, self._composure + 0.05)
+
+            if   tgt.role == PlayerRole.TANK:
+                self._ep_dmg_to_tanks += actual
+            elif tgt.role == PlayerRole.SWORDSMAN:
+                self._ep_dmg_to_swordsmen += actual
+            else:
+                self._ep_dmg_to_mages += actual
+
+            slot_idx = self.party.index(tgt)
+            self._threat[slot_idx]          += actual
+            self._steps_since_hit[slot_idx]  = 0
+
+            if tgt.role == PlayerRole.MAGE:
+                reward += self.cfg.REWARD_SQUISHY_MAGE
+            elif tgt.role == PlayerRole.SWORDSMAN:
+                reward += self.cfg.REWARD_SQUISHY_SWORDSMAN
+
+            missing_hp_frac = 1.0 - tgt.hp_normalized
+            reward += missing_hp_frac * self.cfg.REWARD_KILL_PRESSURE_SCALE
+
+            if tgt.hp_normalized < 0.30:
+                reward += self.cfg.REWARD_ATTACK_LOW_HP
+
+            if tgt.role == PlayerRole.TANK:
+                squishies_in_range = [
+                    p for p in self.alive_players
+                    if p.role != PlayerRole.TANK
+                    and self.distance_to(p) <= self.cfg.BOSS_ATTACK_RANGE
+                ]
+                if squishies_in_range:
+                    reward += self.cfg.REWARD_TANK_TUNNEL
+
+            # NEW — stage 4b: stagger (MORDHAU_STRIKE/POMMEL_STRIKE)
+            if stagger_steps > 0:
+                tgt.stagger_steps = max(tgt.stagger_steps, stagger_steps)
+
+            # NEW — stage 4b: knockback (BIND — "creates gap")
+            if knockback_dist > 0.0:
+                kx, ky = tgt.x - self.boss_x, tgt.y - self.boss_y
+                kd = max(float(np.sqrt(kx * kx + ky * ky)), 1e-6)
+                tgt.x = float(np.clip(tgt.x + kx / kd * knockback_dist, 0.0, self.cfg.ARENA_SIZE))
+                tgt.y = float(np.clip(tgt.y + ky / kd * knockback_dist, 0.0, self.cfg.ARENA_SIZE))
+
+            if not tgt.is_alive:
+                reward         += self.cfg.REWARD_KILL_PLAYER
+                self._ep_kills += 1
+                self._auto_retarget()
+
+        return reward
+
     def _process_boss_action(self, action: int, dist_before: float) -> float:  # noqa: C901
         reward      = 0.0
         boss_action = BossAction(action)
 
         if boss_action == BossAction.ATTACK:
-            self._ep_attacks_attempted += 1
-            tgt = self.target
-            if (tgt is None
-                    or self.boss_attack_cooldown > 0
-                    or self.distance_to(tgt) > self.cfg.BOSS_ATTACK_RANGE
-                    or self.block_active > 0):
-                reward += self.cfg.REWARD_MISSED_ATTACK
-                self._ep_attack_spam_steps += 1
-            else:
-                raw_dmg  = self.current_attack_damage
-                actual   = tgt.take_damage(raw_dmg)
-                reward  += actual * self.cfg.REWARD_DEAL_DAMAGE
-                self.boss_attack_cooldown = self.current_attack_cooldown
-                self._ep_damage_dealt    += actual
-                self._ep_attacks_landed  += 1
+            reward += self._execute_boss_strike()
 
-                # COMPOSURE: boss landed a hit → discipline rises
-                self._composure = min(1.0, self._composure + 0.05)
-
-                if   tgt.role == PlayerRole.TANK:
-                    self._ep_dmg_to_tanks += actual
-                elif tgt.role == PlayerRole.SWORDSMAN:
-                    self._ep_dmg_to_swordsmen += actual
-                else:
-                    self._ep_dmg_to_mages += actual
-
-                slot_idx = self.party.index(tgt)
-                self._threat[slot_idx]          += actual
-                self._steps_since_hit[slot_idx]  = 0
-
-                if tgt.role == PlayerRole.MAGE:
-                    reward += self.cfg.REWARD_SQUISHY_MAGE
-                elif tgt.role == PlayerRole.SWORDSMAN:
-                    reward += self.cfg.REWARD_SQUISHY_SWORDSMAN
-
-                missing_hp_frac = 1.0 - tgt.hp_normalized
-                reward += missing_hp_frac * self.cfg.REWARD_KILL_PRESSURE_SCALE
-
-                if tgt.hp_normalized < 0.30:
-                    reward += self.cfg.REWARD_ATTACK_LOW_HP
-
-                if tgt.role == PlayerRole.TANK:
-                    squishies_in_range = [
-                        p for p in self.alive_players
-                        if p.role != PlayerRole.TANK
-                        and self.distance_to(p) <= self.cfg.BOSS_ATTACK_RANGE
-                    ]
-                    if squishies_in_range:
-                        reward += self.cfg.REWARD_TANK_TUNNEL
-
-                if not tgt.is_alive:
-                    reward         += self.cfg.REWARD_KILL_PLAYER
-                    self._ep_kills += 1
-                    self._auto_retarget()
-
-            self._steps_since_attack = 0
+        elif boss_action in BOSS_MOVE_SPECS:
+            # NEW — Phase 3 stage 4b: named phase-1 moveset, all sharing the
+            # same strike-resolution pipeline as generic ATTACK above.
+            dmg_mult, range_mult, ignore_block, stagger, knockback, multi = \
+                BOSS_MOVE_SPECS[boss_action]
+            reward += self._execute_boss_strike(
+                dmg_mult=dmg_mult, range_mult=range_mult, ignore_block=ignore_block,
+                stagger_steps=stagger, knockback_dist=knockback, multi_target=multi,
+            )
 
         elif boss_action in ACTION_VECTORS:
             self._ep_move_steps += 1
@@ -1620,11 +2225,15 @@ class BossEnv(gym.Env):
             self._last_move_vec  = ACTION_VECTORS[boss_action]
             pre_x                = self.boss_x
             pre_y                = self.boss_y
+            pre_z                = self.boss_z
             self.boss_x = float(np.clip(
                 self.boss_x + vec[0], 0.0, self.cfg.ARENA_SIZE
             ))
             self.boss_y = float(np.clip(
                 self.boss_y + vec[1], 0.0, self.cfg.ARENA_SIZE
+            ))
+            self.boss_z = float(np.clip(
+                self.boss_z + vec[2], 0.0, self.cfg.ARENA_HEIGHT
             ))
 
             ref = self.target
@@ -1702,6 +2311,27 @@ class BossEnv(gym.Env):
             # FIX-P5: explicit Phase 3 guard
             if self.boss_phase == 3:
                 pass  # masked action slipped through; ignore silently
+            elif self.boss_phase == 2:
+                # NEW — stage 4c: PHASE_SHIFT replaces BLOCK entirely once
+                # boss_phase >= 2, per the design doc. Same stamina gate as
+                # BLOCK; effect is intangibility + free reposition instead
+                # of damage reduction.
+                if self.boss_stamina >= self.cfg.STAMINA_COST_BLOCK:
+                    self.boss_stamina        = max(0.0, self.boss_stamina - self.cfg.STAMINA_COST_BLOCK)
+                    self._phase_shift_steps  = self.cfg.PHASE_SHIFT_DURATION
+                    tgt = self.target
+                    if tgt is not None:
+                        # Reposition freely -- move toward a point offset
+                        # from the target, simulating "repositions freely"
+                        # rather than a fixed direction.
+                        angle = float(self.np_random.uniform(0, 2 * np.pi))
+                        self.boss_x = float(np.clip(
+                            tgt.x + np.cos(angle) * self.cfg.PHASE_SHIFT_REPOSITION_DIST,
+                            0.0, self.cfg.ARENA_SIZE))
+                        self.boss_y = float(np.clip(
+                            tgt.y + np.sin(angle) * self.cfg.PHASE_SHIFT_REPOSITION_DIST,
+                            0.0, self.cfg.ARENA_SIZE))
+                    self._steps_since_attack = 0
             elif self.boss_stamina >= self.cfg.STAMINA_COST_BLOCK:
                 self.block_active  = self.cfg.BLOCK_DURATION
                 self._ep_blocks   += 1
@@ -1738,6 +2368,93 @@ class BossEnv(gym.Env):
             else:
                 reward += self.cfg.REWARD_DELAY_NO_TARGET
 
+        # ── Phase 2 boss additions (Phase 3 stage 4c) ────────────────────
+        elif boss_action == BossAction.PHANTOM_READ:
+            if self.boss_phase >= 2:
+                tgt = self.target
+                if tgt is not None:
+                    lead = self.cfg.PHANTOM_READ_LEAD_STEPS
+                    self._phantom_pred_x = float(np.clip(tgt.x + tgt.vx * lead, 0.0, self.cfg.ARENA_SIZE))
+                    self._phantom_pred_y = float(np.clip(tgt.y + tgt.vy * lead, 0.0, self.cfg.ARENA_SIZE))
+                    self._phantom_active = True
+            self._steps_since_attack = 0
+
+        elif boss_action == BossAction.HABIT_PUNISH:
+            if self.boss_phase >= 2:
+                reward += self._execute_boss_strike(
+                    dmg_mult=self.cfg.HABIT_PUNISH_DMG_MULT,
+                    range_mult=self.cfg.HABIT_PUNISH_RANGE_MULT,
+                    require_habit=True,
+                )
+            else:
+                reward += self.cfg.REWARD_MISSED_ATTACK
+                self._steps_since_attack = 0
+
+        elif boss_action == BossAction.DIMENSIONAL_SLASH:
+            if self.boss_phase >= 2 and self._phase_shift_steps > 0:
+                reward += self._execute_boss_strike(
+                    dmg_mult=self.cfg.DIMENSIONAL_SLASH_DMG_MULT,
+                    range_mult=self.cfg.DIMENSIONAL_SLASH_RANGE_MULT,
+                    force_backhit=True,
+                )
+                self._phase_shift_steps = 0   # consumes the intangibility to strike
+            else:
+                reward += self.cfg.REWARD_MISSED_ATTACK
+                self._steps_since_attack = 0
+
+        elif boss_action == BossAction.AURA_ACTIVATE:
+            if self.boss_phase >= 2 and self.boss_stamina >= self.cfg.STAMINA_COST_BLOCK:
+                self.boss_stamina  = max(0.0, self.boss_stamina - self.cfg.STAMINA_COST_BLOCK)
+                self._aura_active  = True
+                self._aura_steps   = self.cfg.AURA_DURATION
+            self._steps_since_attack = 0
+
+        elif boss_action == BossAction.AURA_SLASH:
+            if self.boss_phase >= 2 and self._aura_active:
+                reward += self._execute_boss_strike(
+                    dmg_mult=self.cfg.AURA_SLASH_DMG_MULT,
+                    range_mult=self.cfg.AURA_SLASH_RANGE_MULT,
+                )
+            else:
+                reward += self.cfg.REWARD_MISSED_ATTACK
+                self._steps_since_attack = 0
+
+        # ── Phase 3 boss additions (Phase 3 stage 4d, z-axis reinterpretation) ──
+        elif boss_action == BossAction.W_SHIFT:
+            if self.boss_phase == 3:
+                self._phase_shift_steps = self.cfg.W_SHIFT_DURATION
+                tgt = self.target
+                if tgt is not None:
+                    angle = float(self.np_random.uniform(0, 2 * np.pi))
+                    self.boss_x = float(np.clip(
+                        tgt.x + np.cos(angle) * self.cfg.W_SHIFT_REPOSITION_DIST,
+                        0.0, self.cfg.ARENA_SIZE))
+                    self.boss_y = float(np.clip(
+                        tgt.y + np.sin(angle) * self.cfg.W_SHIFT_REPOSITION_DIST,
+                        0.0, self.cfg.ARENA_SIZE))
+            self._steps_since_attack = 0
+
+        elif boss_action == BossAction.DIMENSIONAL_REPOSITION:
+            if self.boss_phase == 3 and self.boss_stamina >= self.cfg.DIMENSIONAL_REPOSITION_STAMINA_COST:
+                self.boss_stamina = max(0.0, self.boss_stamina - self.cfg.DIMENSIONAL_REPOSITION_STAMINA_COST)
+                margin = self.cfg.START_MARGIN
+                size   = self.cfg.ARENA_SIZE
+                self.boss_x = float(self.np_random.uniform(margin, size - margin))
+                self.boss_y = float(self.np_random.uniform(margin, size - margin))
+                self.boss_z = float(self.np_random.uniform(0.0, self.cfg.ARENA_HEIGHT))
+            self._steps_since_attack = 0
+
+        elif boss_action == BossAction.HYPERPLANE_SLASH:
+            if self.boss_phase == 3:
+                reward += self._execute_boss_strike(
+                    dmg_mult=self.cfg.HYPERPLANE_SLASH_DMG_MULT,
+                    range_mult=self.cfg.HYPERPLANE_SLASH_RANGE_MULT,
+                    require_z_match=True,
+                )
+            else:
+                reward += self.cfg.REWARD_MISSED_ATTACK
+                self._steps_since_attack = 0
+
         return reward
 
     # ── Party action processing ───────────────────────────────────────
@@ -1760,10 +2477,17 @@ class BossEnv(gym.Env):
             rl_action = rl_actions.get(slot, None)
             rl_arch   = rl_archetypes.get(slot, None)
             attacked, normal_dmg, skill_fired, bonus_dmg = player.act(
-                self.boss_x, self.boss_y,
+                self.boss_x, self.boss_y, self.boss_z,
                 rl_action=rl_action,
                 rl_archetype=rl_arch,
             )
+
+            # NEW — stage 4c: track dodge direction history for HABIT_PUNISH.
+            # Checked right after act() (which already ticked cooldowns this
+            # step) -- a fresh dodge sits at exactly PLAYER_DODGE_IFRAMES,
+            # un-decremented since it was just set inside act() this call.
+            if player.dodge_iframes == self.cfg.PLAYER_DODGE_IFRAMES:
+                self._record_dodge_direction(slot, player.last_dx, player.last_dy)
 
             if skill_fired and player.role == PlayerRole.TANK:
                 self._taunt_target_idx = slot
@@ -1772,6 +2496,18 @@ class BossEnv(gym.Env):
             total_raw = (normal_dmg if attacked else 0.0) + bonus_dmg
             if total_raw <= 0.0:
                 continue
+
+            zone_mult, hit_zone, was_backhit = resolve_hit(
+                player.x, player.y, player.z, self.cfg.PLAYER_STANDING_HEIGHT,
+                self.boss_x, self.boss_y, self.boss_z, self.cfg.BOSS_STANDING_HEIGHT,
+                self._last_move_vec[0], self._last_move_vec[1],
+                self.cfg,
+            )
+            total_raw *= zone_mult
+            if hit_zone == ZONE_HEAD:
+                self._ep_player_headshots += 1
+            if was_backhit:
+                self._ep_player_backhits += 1
 
             if self.parry_window > 0 and not parry_triggered:
                 parry_triggered      = True
@@ -1786,6 +2522,11 @@ class BossEnv(gym.Env):
 
             if self.dodge_iframes > 0:
                 iframe_absorbed = True
+                continue
+
+            if self._phase_shift_steps > 0:
+                # NEW — stage 4c: PHASE_SHIFT intangibility — boss is
+                # genuinely untargetable, not just damage-reduced.
                 continue
 
             if self.block_active > 0:
@@ -1909,6 +2650,7 @@ class BossEnv(gym.Env):
 
         self.boss_x = float(self.np_random.uniform(margin, size - margin))
         self.boss_y = float(self.np_random.uniform(margin, size - margin))
+        self.boss_z = 0.0   # NEW — 3D migration, boss starts grounded
 
         if force_party is not None:
             n_players = len(force_party)
@@ -1979,7 +2721,17 @@ class BossEnv(gym.Env):
         self.block_active             = 0
         self.parry_window             = 0
         self.parry_cooldown           = 0
-        self._last_move_vec           = np.array([1.0, 0.0])
+        self.is_disarmed              = False   # NEW — barehand mode, stage 3
+        self._disarm_rearm_timer      = 0       # NEW — barehand mode, stage 3
+        self._phantom_active          = False   # NEW — stage 4c
+        self._phantom_pred_x          = 0.0
+        self._phantom_pred_y          = 0.0
+        self._dodge_dir_history       = {}
+        self._phase_shift_steps       = 0
+        self._aura_active             = False
+        self._aura_steps              = 0
+        self._w_shift_involuntary_cooldown = 0   # NEW — stage 4d
+        self._last_move_vec           = np.array([1.0, 0.0, 0.0])
         self._taunt_target_idx        = -1
         self._taunt_remaining         = 0
         self._parry_was_open          = False

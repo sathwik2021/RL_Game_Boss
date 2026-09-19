@@ -68,7 +68,10 @@ OBSERVATION LAYOUT  (player agents — 57 floats, float32)
            archetype_id_norm = (ARCHETYPE_NAMES.index(arch)+1) / 7.0 (same
            encoding as obs[16] for self)
            Absent/dead ally slot → all zeros (hp=0, alive=0)
-  [45:57]  zeros (still reserved — future: threat history, cooldown-of-ally
+  [45]     self z (normalized 0-1 by ARENA_HEIGHT) — NEW, 3D migration
+  [46]     self vz (normalized -1..1) — NEW, 3D migration
+  [47]     boss z (normalized 0-1 by ARENA_HEIGHT) — NEW, 3D migration
+  [48:57]  zeros (still reserved — future: threat history, cooldown-of-ally
            skills, etc. Not needed for baseline coordination signal.)
   ──────────────────────────────────────────────────────────────────────
 Total player obs: 57  (unchanged size — reallocated reserved slots, no
@@ -139,9 +142,9 @@ ARCHETYPE_TO_ENGINE_ROLE: Dict[str, PlayerRole] = {
 }
 
 # Phase 6 obs size (141) + 3 disarm slots = boss obs size
-PHASE6_OBS_SIZE : int = 141
-BOSS_OBS_SIZE   : int = PHASE6_OBS_SIZE + 3   # [141]=streak_active [142]=sword_arm [143]=streak_norm
-PLAYER_OBS_SIZE_NEW : int = 57                 # player obs (unchanged size, ally-obs fix reallocates [25:45])
+PHASE6_OBS_SIZE : int = 160   # was 157; +3 for phase-3 boss moves (stage 4d)
+BOSS_OBS_SIZE   : int = PHASE6_OBS_SIZE + 3 + 1  # [160]=streak_active [161]=sword_arm [162]=streak_norm [163]=boss_z
+PLAYER_OBS_SIZE_NEW : int = 57                 # player obs (unchanged size — z/vz/boss_z reuse reserved [45:57] slots, no growth)
 
 N_PLAYERS = 5
 
@@ -178,26 +181,39 @@ class DisarmTracker:
     """
     streak: int = 0
     sword_arm_active: bool = False
+    disarm_trigger_this_step: bool = False   # NEW — barehand mode, stage 3
     prev_parry_successes: int = 0
     prev_attacks_landed: int = 0
+    prev_damage_taken: float = 0.0           # NEW — barehand mode, stage 3
 
     def reset(self, info: dict) -> None:
         self.streak = 0
         self.sword_arm_active = False
-        self.prev_parry_successes = int(info.get("ep_parry_successes", 0))
+        self.disarm_trigger_this_step = False
+        # FIXED (Phase 3 stage 3): was "ep_parry_successes" (boss parrying
+        # PLAYERS — backwards from design intent). Now correctly keys off
+        # the player's own successful parries against the boss, which only
+        # became a real, trackable event once player defense actions were
+        # implemented in stage 3.
+        self.prev_parry_successes = int(info.get("ep_player_parry_successes", 0))
         self.prev_attacks_landed  = int(info.get("ep_attacks_landed",  0))
+        self.prev_damage_taken    = float(info.get("ep_damage_taken", 0.0))
 
     def update(self, info: dict) -> None:
-        cur_parries = int(info.get("ep_parry_successes", self.prev_parry_successes))
+        cur_parries = int(info.get("ep_player_parry_successes", self.prev_parry_successes))
         cur_hits    = int(info.get("ep_attacks_landed",  self.prev_attacks_landed))
+        cur_dmg     = float(info.get("ep_damage_taken", self.prev_damage_taken))
 
         parried_this_step  = cur_parries > self.prev_parry_successes
         boss_hit_this_step = cur_hits    > self.prev_attacks_landed
+        player_dmg_this_step = cur_dmg   > self.prev_damage_taken
 
         self.prev_parry_successes = cur_parries
         self.prev_attacks_landed  = cur_hits
+        self.prev_damage_taken    = cur_dmg
 
         self.sword_arm_active = False  # 1-step pulse — always clear first
+        self.disarm_trigger_this_step = False   # NEW — barehand mode, stage 3
 
         if parried_this_step:
             self.streak = min(self.streak + 1, 3)
@@ -207,6 +223,13 @@ class DisarmTracker:
         if self.streak >= 3:
             self.sword_arm_active = True
             self.streak = 0
+            # Barehand mode trigger (Phase 3 stage 3): the window itself
+            # (sword_arm_active) is real either way, but disarm only fires
+            # if a PLAYER's attack actually lands on the boss during this
+            # exact pulse step -- players must trigger it, not just earn
+            # the window and let it pass.
+            if player_dmg_this_step:
+                self.disarm_trigger_this_step = True
 
     @property
     def parry_streak_active(self) -> bool:
@@ -431,6 +454,9 @@ class BossFightParallelEnv(ParallelEnv):
         self._last_info = env_info
         self._step_count += 1
         self._disarm.update(env_info)
+        if self._disarm.disarm_trigger_this_step:   # NEW — barehand mode, stage 3
+            self._env.is_disarmed         = True
+            self._env._disarm_rearm_timer = self._env.cfg.DISARM_REARM_STEPS
 
         obs     = self._build_all_obs()
         rewards = {"boss": boss_reward}
@@ -493,6 +519,7 @@ class BossFightParallelEnv(ParallelEnv):
         obs[PHASE6_OBS_SIZE]   = 1.0 if self._disarm.parry_streak_active else 0.0
         obs[PHASE6_OBS_SIZE+1] = 1.0 if self._disarm.sword_arm_active    else 0.0
         obs[PHASE6_OBS_SIZE+2] = float(self._env._composure)              # T2: COMPOSURE
+        obs[PHASE6_OBS_SIZE+3] = float(np.clip(self._env.boss_z / self._env.cfg.ARENA_HEIGHT, 0.0, 1.0))  # NEW — 3D migration
         return obs
 
     def _build_player_obs(self, agent: str) -> np.ndarray:
@@ -531,7 +558,10 @@ class BossFightParallelEnv(ParallelEnv):
         for each of up to 4 other party slots (in party order, self excluded):
           hp_norm, rel_dx ([0,1]), rel_dy ([0,1]), alive, archetype_id_norm
           absent/dead ally slot -> all zeros
-        [45:57] zeros (still reserved)
+        [45]  own z / ARENA_HEIGHT — NEW, 3D migration
+        [46]  own vz / MAX_PLAYER_SPEED — NEW, 3D migration
+        [47]  boss z / ARENA_HEIGHT — NEW, 3D migration
+        [48:57] zeros (still reserved)
         """
         e   = self._env
         cfg = self._cfg
@@ -560,10 +590,10 @@ class BossFightParallelEnv(ParallelEnv):
 
         # ── Self-obs (slots 17–24) ───────────────────────────────────
         slot = int(agent.split("_")[1])   # player_0 → 0, player_1 → 1, …
-        self_x, self_y = 0.0, 0.0
+        self_x, self_y, self_z = 0.0, 0.0, 0.0
         if slot < len(e.party):
             p = e.party[slot]
-            self_x, self_y = p.x, p.y
+            self_x, self_y, self_z = p.x, p.y, p.z
             obs[17] = float(np.clip(p.hp_normalized, 0.0, 1.0))
             obs[18] = float(np.clip(p.x / cfg.ARENA_SIZE, 0.0, 1.0))
             obs[19] = float(np.clip(p.y / cfg.ARENA_SIZE, 0.0, 1.0))
@@ -571,11 +601,15 @@ class BossFightParallelEnv(ParallelEnv):
             obs[21] = float(np.clip(p.vy / _MAX_PLAYER_SPEED, -1.0, 1.0))
             dx      = e.boss_x - p.x
             dy      = e.boss_y - p.y
+            dz      = e.boss_z - p.z   # NEW — 3D migration, was missing entirely
             obs[22] = float(np.clip(
-                np.sqrt(dx * dx + dy * dy) / cfg.ARENA_SIZE, 0.0, 1.0
+                np.sqrt(dx * dx + dy * dy + dz * dz) / cfg.ARENA_SIZE, 0.0, 1.0
             ))
             obs[23] = float(np.clip(p.skill_cd_normalized, 0.0, 1.0))
             obs[24] = float(p.is_alive)
+            obs[45] = float(np.clip(p.z / cfg.ARENA_HEIGHT, 0.0, 1.0))          # NEW, was reserved
+            obs[46] = float(np.clip(p.vz / _MAX_PLAYER_SPEED, -1.0, 1.0))       # NEW, was reserved
+            obs[47] = float(np.clip(e.boss_z / cfg.ARENA_HEIGHT, 0.0, 1.0))     # NEW, was reserved
 
         # ── ALLY-OBS FIX: [25:45] — 4 allies x 5 floats ──────────────
         # Fixed slot order: iterate party indices 0..n_players-1, skip self,
@@ -606,7 +640,7 @@ class BossFightParallelEnv(ParallelEnv):
             # can learn "this slot is empty" from all-zero pattern +
             # obs[13] n_alive_norm giving party-size context)
             ally_write_idx += 1
-        # [45:57] remain zero — still reserved
+        # [48:57] remain zero — still reserved (was [45:57]; 3 slots now used for z/vz/boss_z)
 
         return obs
 

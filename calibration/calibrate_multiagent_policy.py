@@ -52,6 +52,44 @@ from boss_fight_parallel_env import BossFightParallelEnv, PLAYER_OBS_SIZE_NEW, A
 from melee_policy import MeleePolicy, MAX_MELEE_ACTIONS, MELEE_ARCHETYPES
 from boss_env_phase6 import Config, ROLE_STATS
 
+# Monkey-patch SB3 json_to_data to catch ModuleNotFoundError during
+# cloudpickle deserialization.  The boss checkpoint may contain serialized
+# observation_space/action_space fields referencing numpy._core (numpy 2.x)
+# which crashes on numpy 1.26.4.  The custom_objects dict provides safe
+# replacements; the patch prevents the cloudpickle error from propagating
+# before they apply.
+import json as _json
+import base64 as _b64
+import cloudpickle as _cp
+import warnings as _warnings
+import stable_baselines3.common.save_util as _su
+
+
+def _patched_json_to_data(json_string, custom_objects=None):
+    if custom_objects is not None and not isinstance(custom_objects, dict):
+        raise ValueError("custom_objects argument must be a dict or None")
+    json_dict = _json.loads(json_string)
+    return_data = {}
+    for data_key, data_item in json_dict.items():
+        if custom_objects is not None and data_key in custom_objects.keys():
+            return_data[data_key] = custom_objects[data_key]
+        elif isinstance(data_item, dict) and ":serialized:" in data_item.keys():
+            serialization = data_item[":serialized:"]
+            try:
+                base64_object = _b64.b64decode(serialization.encode())
+                deserialized_object = _cp.loads(base64_object)
+            except (RuntimeError, TypeError, AttributeError,
+                    ModuleNotFoundError) as _e:
+                _warnings.warn(f"Could not deserialize {data_key}: {_e}")
+            else:
+                return_data[data_key] = deserialized_object
+        else:
+            return_data[data_key] = data_item
+    return return_data
+
+
+_su.json_to_data = _patched_json_to_data
+
 BOSS_MODEL_PATH = "models/phase7/best_model.zip"
 ARCHETYPE_POOL = MELEE_ARCHETYPES + ["mage"]  # tank, swordsman, knight_sword, knight_spear, archer, mage
 
@@ -114,6 +152,7 @@ def evaluate(combo, scale, n_episodes, frozen_boss, joint_model, seed_offset=0):
             options={"force_melee_archetype": combo[0]},
         )
         setup_party(env, combo)
+        obs = env._build_all_obs()
 
         done = False
         while not done:
@@ -174,6 +213,7 @@ def find_bracket(combo, frozen_boss, joint_model):
 def calibrate(combo, frozen_boss, joint_model, confirm_n=None, refine_half_width=None):
     confirm_n = confirm_n or N_EPISODES_CONFIRM
     refine_half_width = refine_half_width or REFINE_HALF_WIDTH
+    print(f"    [config] N_SCAN={N_EPISODES_SCAN} N_REFINE={N_EPISODES_REFINE} N_CONFIRM={N_EPISODES_CONFIRM}", flush=True)
     bracket = find_bracket(combo, frozen_boss, joint_model)
     if bracket is None:
         return {"archetypes": ",".join(combo), "scale": "", "scan_wr": "",
@@ -304,6 +344,8 @@ def atomic_write(out_path, measured_rows):
 
 
 def main():
+    global N_EPISODES_SCAN, N_EPISODES_REFINE, N_EPISODES_CONFIRM
+
     ap = argparse.ArgumentParser()
     ap.add_argument("--party-size", type=int, required=True, choices=[2, 3, 4, 5])
     ap.add_argument("--joint-model", required=True,
@@ -325,17 +367,36 @@ def main():
     ap.add_argument("--recheck-failed", action="store_true")
     ap.add_argument("--recheck-confirm-n", type=int, default=None)
     ap.add_argument("--recheck-refine-half-width", type=float, default=None)
+    ap.add_argument("--boss-model", default=BOSS_MODEL_PATH,
+                     help=f"Boss checkpoint to evaluate against (default: {BOSS_MODEL_PATH})")
+    ap.add_argument("--combos", default=None,
+                     help="Pipe-separated list of comma-separated archetype tuples to measure "
+                          "INSTEAD of the full generated list. "
+                          "E.g. 'tank,tank,tank,tank,tank|mage,mage,mage,mage,mage'")
+    ap.add_argument("--n-scan", type=int, default=N_EPISODES_SCAN,
+                     help=f"Episodes for scan pass (default: {N_EPISODES_SCAN})")
+    ap.add_argument("--n-refine", type=int, default=N_EPISODES_REFINE,
+                     help=f"Episodes for refine pass (default: {N_EPISODES_REFINE})")
+    ap.add_argument("--n-confirm", type=int, default=N_EPISODES_CONFIRM,
+                     help=f"Episodes for confirm pass (default: {N_EPISODES_CONFIRM})")
     args = ap.parse_args()
 
-    out_path = args.out or f"results_{args.party_size}v1_phase2.csv"
+    N_EPISODES_SCAN = args.n_scan
+    N_EPISODES_REFINE = args.n_refine
+    N_EPISODES_CONFIRM = args.n_confirm
 
-    combos = all_combos(args.party_size)
-    print(f"Party size {args.party_size}v1: {len(combos)} unique archetype compositions "
-          f"from pool {ARCHETYPE_POOL} (no role-dedup -- every archetype has distinct trained behavior)")
+    out_path = args.out or f"results_{args.party_size}v1_phase2_session3_partial.csv"
 
-    if args.max_combos:
-        combos = combos[: args.max_combos]
-        print(f"Capped to {len(combos)} via --max-combos")
+    if args.combos:
+        combos = [tuple(c.strip().split(",")) for c in args.combos.split("|")]
+        print(f"Using {len(combos)} custom composition(s) from --combos")
+    else:
+        combos = all_combos(args.party_size)
+        print(f"Party size {args.party_size}v1: {len(combos)} unique archetype compositions "
+              f"from pool {ARCHETYPE_POOL} (no role-dedup -- every archetype has distinct trained behavior)")
+        if args.max_combos:
+            combos = combos[: args.max_combos]
+            print(f"Capped to {len(combos)} via --max-combos")
 
     if args.dry_run:
         for c in combos:
@@ -370,14 +431,33 @@ def main():
     recheck_confirm_n = args.recheck_confirm_n or (N_EPISODES_CONFIRM * 2)
     recheck_refine_half_width = args.recheck_refine_half_width or (REFINE_HALF_WIDTH * 2)
 
+    # Kaggle auto-unzips dataset zips into directories.  MaskablePPO.load()
+    # and load_from_zip_file() both require a .zip file path.  If the user
+    # passes a directory (because Kaggle unzipped it), re-zip on the fly.
+    import shutil as _shutil
+
+    def _ensure_zip(path):
+        if os.path.isdir(path):
+            zip_path = path.rstrip("/\\") + "_repacked.zip"
+            print(f"  {path} is a directory (Kaggle auto-unzip). Re-zipping -> {zip_path}")
+            _shutil.make_archive(zip_path.replace(".zip", ""), "zip", root_dir=path)
+            return zip_path
+        return path
+
     device = "cuda" if torch.cuda.is_available() else "cpu"
     print(f"Loading frozen boss onto {device} ...")
-    frozen_boss = MaskablePPO.load(BOSS_MODEL_PATH, device=device)
+    boss_path = _ensure_zip(args.boss_model)
+    frozen_boss = MaskablePPO.load(boss_path, device=device, custom_objects={
+        "learning_rate": 0.0,
+        "lr_schedule": lambda _: 0.0,
+        "clip_range": lambda _: 0.0,
+    })
     frozen_boss.policy.set_training_mode(False)
 
     print(f"Loading joint Phase 2 checkpoint from {args.joint_model} onto {device} ...")
     from stable_baselines3.common.save_util import load_from_zip_file
-    _, params, _ = load_from_zip_file(args.joint_model, device=device, custom_objects={
+    player_path = _ensure_zip(args.joint_model)
+    _, params, _ = load_from_zip_file(player_path, device=device, custom_objects={
         "lr_schedule": lambda _: 0.0, "clip_range": lambda _: 0.0,
     })
     import gymnasium as _gym

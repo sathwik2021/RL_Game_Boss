@@ -83,6 +83,11 @@ def _parse_args() -> argparse.Namespace:
                    help="Number of parallel envs (default 8). Runs as "
                         "DummyVecEnv (single process) since the melee "
                         "model is shared across envs for inference.")
+    p.add_argument("--resume-timesteps", type=int, default=0,
+                   help="Cumulative timesteps from prior sessions, if "
+                        "warm-starting from a checkpoint. Overrides "
+                        "model.num_timesteps after load for correct "
+                        "LR/entropy schedule alignment.")
     return p.parse_args()
 
 
@@ -151,6 +156,7 @@ def run_training(
     melee_model_path: str,
     results_csv     : str,
     load_path       : Optional[str] = None,
+    resume_timesteps: int           = 0,
     total_steps     : int           = 3_000_000,
     n_envs          : int           = 8,
     smoke           : bool          = False,
@@ -160,6 +166,43 @@ def run_training(
     from stable_baselines3.common.vec_env import DummyVecEnv
     from stable_baselines3.common.monitor import Monitor
     from stable_baselines3.common.callbacks import EvalCallback, BaseCallback
+
+    # Monkey-patch SB3 json_to_data to catch ModuleNotFoundError during
+    # cloudpickle deserialization. The boss checkpoint contains serialized
+    # observation_space/action_space/_last_obs fields that reference
+    # numpy._core (numpy 2.x) which crashes on numpy 1.26.4.
+    # The custom_objects dict provides safe replacements; the patch just
+    # prevents the cloudpickle error from propagating before they apply.
+    import json as _json
+    import base64 as _b64
+    import cloudpickle as _cp
+    import warnings as _warnings
+    import stable_baselines3.common.save_util as _su
+
+    def _patched_json_to_data(json_string, custom_objects=None):
+        if custom_objects is not None and not isinstance(custom_objects, dict):
+            raise ValueError("custom_objects argument must be a dict or None")
+        json_dict = _json.loads(json_string)
+        return_data = {}
+        for data_key, data_item in json_dict.items():
+            if custom_objects is not None and data_key in custom_objects.keys():
+                return_data[data_key] = custom_objects[data_key]
+            elif isinstance(data_item, dict) and ":serialized:" in data_item.keys():
+                serialization = data_item[":serialized:"]
+                try:
+                    base64_object = _b64.b64decode(serialization.encode())
+                    deserialized_object = _cp.loads(base64_object)
+                except (RuntimeError, TypeError, AttributeError,
+                        ModuleNotFoundError) as _e:
+                    _warnings.warn(
+                        f"Could not deserialize {data_key}: {_e}")
+                else:
+                    return_data[data_key] = deserialized_object
+            else:
+                return_data[data_key] = data_item
+        return return_data
+
+    _su.json_to_data = _patched_json_to_data
 
     from boss_fight_parallel_env import (
         BossFightParallelEnv, BOSS_OBS_SIZE, PLAYER_OBS_SIZE_NEW,
@@ -341,6 +384,17 @@ def run_training(
             self.model.ent_coef = self.start + frac * (self.end - self.start)
             return True
 
+    class LrAnnealCallback(BaseCallback):
+        def __init__(self, start=3e-4, end=1e-4, total=5_000_000, verbose=0):
+            super().__init__(verbose)
+            self.start, self.end, self.total = start, end, total
+
+        def _on_step(self) -> bool:
+            frac = min(self.num_timesteps / max(self.total, 1), 1.0)
+            new_lr = self.start + frac * (self.end - self.start)
+            self.model.lr_schedule = lambda progress_remaining, _lr=new_lr: _lr
+            return True
+
     class FlushCallback(BaseCallback):
         def _on_step(self) -> bool:
             sys.stdout.flush()
@@ -387,8 +441,18 @@ def run_training(
         print(f"Warm-starting boss from: {load_path} (same 144-dim obs — direct load)")
         model = MaskablePPO.load(
             load_path, env=vec_env, device=device,
-            custom_objects={"learning_rate": lr_schedule},
+            custom_objects={
+                "learning_rate": 0.0,
+                "lr_schedule": lambda _: 0.0,
+                "clip_range": lambda _: 0.0,
+                "observation_space": vec_env.observation_space,
+                "action_space": vec_env.action_space,
+            },
         )
+        if resume_timesteps:
+            model.num_timesteps = resume_timesteps
+            print(f"  Set model.num_timesteps = {resume_timesteps:,} "
+                  f"(cumulative from prior sessions)")
     else:
         model = MaskablePPO(
             "MlpPolicy", vec_env,
@@ -398,7 +462,8 @@ def run_training(
             device=device, tensorboard_log="./logs/phase7_vs_players/",
         )
 
-    entropy_cb = EntropyAnnealCallback(start=0.05, end=0.01, total=total_steps)
+    entropy_cb = EntropyAnnealCallback(start=0.05, end=0.01, total=5_000_000)
+    lr_cb      = LrAnnealCallback(start=3e-4, end=1e-4, total=5_000_000)
     flush_cb   = FlushCallback()
     nan_cb     = NanWatchCallback(vec_env)
 
@@ -415,9 +480,9 @@ def run_training(
 
     model.learn(
         total_timesteps     = total_steps,
-        callback            = [eval_callback, entropy_cb, flush_cb, nan_cb],
+        callback            = [eval_callback, entropy_cb, lr_cb, flush_cb, nan_cb],
         progress_bar         = False,
-        reset_num_timesteps  = load_path is None,
+        reset_num_timesteps  = False,
     )
 
     model.save("./models/phase7_vs_players/final_model")
@@ -430,6 +495,7 @@ if __name__ == "__main__":
         melee_model_path = args.melee_model,
         results_csv      = args.results_csv,
         load_path        = args.load,
+        resume_timesteps = args.resume_timesteps,
         total_steps      = args.steps,
         n_envs           = args.envs,
         smoke            = args.smoke,
