@@ -1,0 +1,493 @@
+"""
+train_players_phase3_scripted_boss.py
+=======================================
+Retrains the 5 melee archetypes (tank/swordsman/knight_sword/knight_spear/
+archer) against the Phase 3 engine (3D geometry, real hitbox zones, real
+parry/block/dodge, the full boss moveset, SPLIT_DAMAGE/PHASE_THROUGH).
+
+WHY SCRIPTED BOSS, NOT A FROZEN RL BOSS (unlike train_players_phase2.py):
+Every boss checkpoint that exists (Session 1/2/3 from the pre-Phase-3
+engine) has the OLD action/obs shapes (20 or 22 actions, <=147-dim obs).
+The Phase 3 engine's boss now has 39 actions and a 164-dim obs. Loading
+any old checkpoint into MaskablePPO.load() against this env is a shape
+mismatch -- there is no compatible frozen RL boss to train players
+against yet. This script drives the boss via the engine's own built-in
+scripted AI (boss_trainable=False) instead, the same way the ORIGINAL
+Era-A calibration and the very first player training predates any RL
+boss at all. Once this retrain is done, a genuinely new boss gets trained
+FROM SCRATCH against these players (no old boss checkpoint to warm-start
+from either, since the boss's own action space grew this much).
+
+Everything else about the curriculum is unchanged from train_players_
+phase2.py: four sequential fixed-party-size stages (2v1->3v1->4v1->5v1),
+each warm-started from the previous stage's output, because
+BossFightParallelEnv's party slot count is fixed at construction time.
+
+Player action/obs SHAPES are unchanged from before this whole Phase 3
+build (MAX_MELEE_ACTIONS=12, PLAYER_OBS_SIZE_NEW=57) -- stage 3 only
+repurposed the MEANING of a few existing indices (PARRY/BLOCK/DODGE now
+do something real instead of aliasing to MOVE_TOWARD/KITE), and stage 4a
+only changed per-move damage/range numbers. So the OLD Phase 2 checkpoint
+still loads here with strict=False, same as before -- it just needs to
+relearn what those repurposed indices actually do now, and adapt to the
+new hitbox/defense/boss-moveset dynamics.
+
+IMPORTANT: after this completes, ALL prior calibration is invalidated
+(as it already was, for different reasons, after the original Phase 2
+run) -- recalibrate from scratch once training is done.
+
+Usage
+-----
+    # Stage 1: 2v1, warm-start from the last pre-Phase-3 player checkpoint
+    python train_players_phase3_scripted_boss.py --party-size 2 \
+        --warm-start models/players_phase2/stage_5v1/best_model.zip \
+        --out-dir models/players_phase3/stage_2v1 --steps 3000000
+
+    # Stage 2: 3v1, warm-start from stage 1's output
+    python train_players_phase3_scripted_boss.py --party-size 3 \
+        --warm-start models/players_phase3/stage_2v1/best_model.zip \
+        --out-dir models/players_phase3/stage_3v1 --steps 3000000
+
+    # ...stage 3 (4v1), stage 4 (5v1) follow the same pattern.
+
+    # Smoke test (1000 steps, small n_games):
+    python train_players_phase3_scripted_boss.py --party-size 2 \
+        --warm-start models/players_phase2/stage_5v1/best_model.zip \
+        --out-dir /tmp/smoke_test --smoke
+"""
+
+import argparse
+import os
+import sys
+
+import numpy as np
+import torch
+
+import numpy as _np
+sys.modules["numpy._core"] = _np.core
+sys.modules["numpy._core.numeric"] = _np.core.numeric
+
+from stable_baselines3.common.vec_env.base_vec_env import VecEnv
+from stable_baselines3.common.callbacks import BaseCallback
+from sb3_contrib import MaskablePPO
+
+from boss_fight_parallel_env import (
+    BossFightParallelEnv, PLAYER_OBS_SIZE_NEW, ARCHETYPE_TO_ENGINE_ROLE,
+)
+from melee_policy import MeleePolicy, MAX_MELEE_ACTIONS, MELEE_ARCHETYPES
+from boss_env_phase6 import Config, ROLE_STATS
+
+
+def _padded_mask(native_mask: np.ndarray) -> np.ndarray:
+    padded = np.zeros(MAX_MELEE_ACTIONS, dtype=bool)
+    padded[: len(native_mask)] = native_mask
+    return padded
+
+
+def setup_party(env, archetypes):
+    """Same party-slot assignment already proven across every calibrate
+    script in this project."""
+    for slot_idx, arch_name in enumerate(archetypes):
+        slot_key = f"player_{slot_idx}"
+        env._slot_archetype[slot_key] = arch_name
+        if slot_idx < len(env._env.party):
+            player = env._env.party[slot_idx]
+            player.role = ARCHETYPE_TO_ENGINE_ROLE[arch_name]
+            player.stats = ROLE_STATS[ARCHETYPE_TO_ENGINE_ROLE[arch_name]]
+            player.hp = player.stats.max_hp
+
+
+class _GameGroup:
+    """A group of independent BossFightParallelEnv games stepped together.
+
+    This is the ONE implementation of the per-game reset/step/flatten logic.
+    The single-process VecEnv wraps one group holding every game; the
+    multiprocess VecEnv puts one group inside each worker process. Sharing
+    the code guarantees both modes behave identically -- the multiprocess
+    path only changes WHERE the games run, never WHAT they do.
+
+    Only numpy + the game engine are used here (no torch/CUDA), so it is
+    safe to run inside forked/spawned worker processes.
+    """
+
+    def __init__(self, n_games, party_size, scale, archetypes, seed=None):
+        self.n_games = n_games
+        self.party_size = party_size
+        self.archetypes = list(archetypes)
+        self.rng = np.random.default_rng(seed)
+        self.games = []
+        for _ in range(n_games):
+            cfg = Config(MAX_PLAYERS=party_size, MIN_PLAYERS=party_size, BOSS_STAT_SCALE=scale)
+            self.games.append(BossFightParallelEnv(
+                boss_trainable=False, players_trainable=True, config=cfg,
+            ))
+        n = n_games * party_size
+        self.last_obs = np.zeros((n, PLAYER_OBS_SIZE_NEW), dtype=np.float32)
+        self.last_masks = np.zeros((n, MAX_MELEE_ACTIONS), dtype=bool)
+
+    def _sample_party(self):
+        return list(self.rng.choice(self.archetypes, size=self.party_size, replace=True))
+
+    def _reset_game(self, g_idx):
+        game = self.games[g_idx]
+        archetypes = self._sample_party()
+        obs, _ = game.reset(options={"force_melee_archetype": archetypes[0]})
+        setup_party(game, archetypes)
+        masks = game.action_masks()
+        for slot in range(self.party_size):
+            i = g_idx * self.party_size + slot
+            key = f"player_{slot}"
+            self.last_obs[i] = obs.get(key, np.zeros(PLAYER_OBS_SIZE_NEW, dtype=np.float32))
+            self.last_masks[i] = _padded_mask(masks.get(key, np.ones(1, dtype=bool)))
+
+    def reset(self):
+        for g in range(self.n_games):
+            self._reset_game(g)
+        return self.last_obs.copy(), self.last_masks.copy()
+
+    def step(self, actions):
+        n = self.n_games * self.party_size
+        rewards = np.zeros(n, dtype=np.float32)
+        dones = np.zeros(n, dtype=bool)
+        infos = [{} for _ in range(n)]
+        zero_obs = np.zeros(PLAYER_OBS_SIZE_NEW, dtype=np.float32)
+
+        for g_idx, game in enumerate(self.games):
+            # No "boss" key: boss_trainable=False -> engine's scripted AI drives it.
+            actions_dict = {}
+            for slot in range(self.party_size):
+                key = f"player_{slot}"
+                if key in game.agents:
+                    actions_dict[key] = int(actions[g_idx * self.party_size + slot])
+
+            obs, rews, terms, truncs, game_infos = game.step(actions_dict)
+            game_done = terms.get("boss", False) or truncs.get("boss", False) or len(game.agents) == 0
+
+            for slot in range(self.party_size):
+                key = f"player_{slot}"
+                i = g_idx * self.party_size + slot
+                rewards[i] = float(rews.get(key, 0.0))
+                dones[i] = game_done
+                infos[i] = dict(game_infos.get(key, {}))
+
+            if game_done:
+                terminal = {f"player_{s}": obs.get(f"player_{s}", zero_obs) for s in range(self.party_size)}
+                self._reset_game(g_idx)
+                for slot in range(self.party_size):
+                    infos[g_idx * self.party_size + slot]["terminal_observation"] = terminal[f"player_{slot}"]
+            else:
+                masks = game.action_masks()
+                for slot in range(self.party_size):
+                    key = f"player_{slot}"
+                    i = g_idx * self.party_size + slot
+                    self.last_obs[i] = obs.get(key, zero_obs)
+                    self.last_masks[i] = _padded_mask(masks.get(key, np.ones(1, dtype=bool)))
+
+        return self.last_obs.copy(), rewards, dones, infos, self.last_masks.copy()
+
+    def close(self):
+        for game in self.games:
+            game.close()
+
+
+def _mp_worker(conn, n_games, party_size, scale, archetypes, seed):
+    """Worker process main loop. Errors are sent back to the parent as text
+    instead of killing the worker silently (a dead worker would otherwise
+    leave the parent blocked forever on recv)."""
+    import traceback
+    try:
+        group = _GameGroup(n_games, party_size, scale, archetypes, seed)
+    except Exception:
+        conn.send(("error", traceback.format_exc()))
+        conn.close()
+        return
+    conn.send(("ready", None))
+    while True:
+        try:
+            cmd, data = conn.recv()
+            if cmd == "step":
+                conn.send(("ok", group.step(data)))
+            elif cmd == "reset":
+                conn.send(("ok", group.reset()))
+            elif cmd == "close":
+                group.close()
+                conn.close()
+                return
+            else:
+                conn.send(("error", f"unknown command {cmd!r}"))
+        except EOFError:
+            return
+        except Exception:
+            conn.send(("error", traceback.format_exc()))
+
+
+class _VecEnvBase(VecEnv):
+    """Shared VecEnv plumbing (SB3 interface glue) for both modes."""
+
+    def __init__(self, num_envs):
+        import gymnasium as gym
+        observation_space = gym.spaces.Box(low=-np.inf, high=np.inf,
+                                            shape=(PLAYER_OBS_SIZE_NEW,), dtype=np.float32)
+        action_space = gym.spaces.Discrete(MAX_MELEE_ACTIONS)
+        super().__init__(num_envs, observation_space, action_space)
+        self._last_masks = np.zeros((num_envs, MAX_MELEE_ACTIONS), dtype=bool)
+        self._pending_actions = np.zeros(num_envs, dtype=np.int64)
+
+    def step_async(self, actions):
+        self._pending_actions = np.asarray(actions, dtype=np.int64)
+
+    def action_masks(self):
+        return self._last_masks.copy()
+
+    def env_method(self, method_name, *args, indices=None, **kwargs):
+        if method_name == "action_masks":
+            masks = self._last_masks
+            idx = range(self.num_envs) if indices is None else indices
+            return [masks[i] for i in idx]
+        raise NotImplementedError(f"env_method({method_name!r}) not supported")
+
+    def get_attr(self, attr_name, indices=None):
+        n = self.num_envs if indices is None else len(indices)
+        if attr_name == "render_mode":
+            return [None] * n
+        if attr_name == "action_masks":
+            return [self.action_masks] * n
+        raise NotImplementedError(f"get_attr({attr_name!r}) not supported")
+
+    def set_attr(self, attr_name, value, indices=None):
+        raise NotImplementedError
+
+    def env_is_wrapped(self, wrapper_class, indices=None):
+        n = self.num_envs if indices is None else len(indices)
+        return [False] * n
+
+
+class MultiAgentMeleeVecEnvScriptedBoss(_VecEnvBase):
+    """Single-process mode (default, --workers 0): every game stepped
+    sequentially in this process. Identical behavior to the previously
+    verified version -- now just backed by the shared _GameGroup."""
+
+    def __init__(self, n_games, party_size, scale, device, seed=None):
+        super().__init__(n_games * party_size)
+        self.n_games, self.party_size, self.device = n_games, party_size, device
+        self._group = _GameGroup(n_games, party_size, scale, MELEE_ARCHETYPES, seed)
+        self._last_obs, self._last_masks = self._group.reset()
+
+    def reset(self):
+        self._last_obs, self._last_masks = self._group.reset()
+        return self._last_obs.copy()
+
+    def step_wait(self):
+        obs, rew, dones, infos, masks = self._group.step(self._pending_actions)
+        self._last_obs, self._last_masks = obs, masks
+        return obs.copy(), rew, dones, infos
+
+    def close(self):
+        self._group.close()
+
+    def seed(self, seed=None):
+        self._group.rng = np.random.default_rng(seed)
+        return [seed] * self.num_envs
+
+
+class MultiAgentMeleeVecEnvMP(_VecEnvBase):
+    """Multiprocess mode (--workers N): games are split across N worker
+    processes that step IN PARALLEL on separate CPU cores. Each worker owns
+    a contiguous block of whole games (a game's players must share one
+    synchronized env.step(), so a game is never split across processes).
+    One round-trip per worker per step (not per env) keeps IPC overhead low.
+
+    Workers never touch torch/CUDA, so forking after torch is imported is
+    safe as long as CUDA isn't initialized yet (the VecEnv is built before
+    the model). On Windows 'spawn' is used automatically."""
+
+    def __init__(self, n_games, party_size, scale, device, n_workers, seed=None):
+        import multiprocessing as mp
+        super().__init__(n_games * party_size)
+        self.n_games, self.party_size, self.device = n_games, party_size, device
+        n_workers = max(1, min(n_workers, n_games))
+        # Split games as evenly as possible; first (n_games % n_workers)
+        # workers get one extra game.
+        base, extra = divmod(n_games, n_workers)
+        self._games_per_worker = [base + (1 if w < extra else 0) for w in range(n_workers)]
+        self._slot_ranges = []
+        start = 0
+        for g in self._games_per_worker:
+            self._slot_ranges.append((start * party_size, (start + g) * party_size))
+            start += g
+
+        method = "spawn" if sys.platform == "win32" else "fork"
+        ctx = mp.get_context(method)
+        seeds = np.random.SeedSequence(seed).spawn(n_workers)
+        self._conns, self._procs = [], []
+        for w, g in enumerate(self._games_per_worker):
+            parent, child = ctx.Pipe()
+            p = ctx.Process(
+                target=_mp_worker,
+                args=(child, g, party_size, scale, list(MELEE_ARCHETYPES),
+                      int(seeds[w].generate_state(1)[0])),
+                daemon=True,
+            )
+            p.start()
+            child.close()
+            self._conns.append(parent)
+            self._procs.append(p)
+        for w, c in enumerate(self._conns):
+            self._recv(c, w)   # waits for the "ready" handshake
+        self._closed = False
+        self._last_obs = np.zeros((self.num_envs, PLAYER_OBS_SIZE_NEW), dtype=np.float32)
+        self.reset()
+
+    def _recv(self, conn, w):
+        try:
+            status, payload = conn.recv()
+        except EOFError:
+            raise RuntimeError(f"worker {w} died unexpectedly (pipe closed)")
+        if status == "error":
+            raise RuntimeError(f"worker {w} raised:\n{payload}")
+        return payload
+
+    def reset(self):
+        for c in self._conns:
+            c.send(("reset", None))
+        for w, (c, (a, b)) in enumerate(zip(self._conns, self._slot_ranges)):
+            obs, masks = self._recv(c, w)
+            self._last_obs[a:b] = obs
+            self._last_masks[a:b] = masks
+        return self._last_obs.copy()
+
+    def step_async(self, actions):
+        super().step_async(actions)
+        for c, (a, b) in zip(self._conns, self._slot_ranges):
+            c.send(("step", self._pending_actions[a:b]))
+
+    def step_wait(self):
+        rewards = np.zeros(self.num_envs, dtype=np.float32)
+        dones = np.zeros(self.num_envs, dtype=bool)
+        infos = [None] * self.num_envs
+        for w, (c, (a, b)) in enumerate(zip(self._conns, self._slot_ranges)):
+            obs, rew, dn, inf, masks = self._recv(c, w)
+            self._last_obs[a:b] = obs
+            self._last_masks[a:b] = masks
+            rewards[a:b] = rew
+            dones[a:b] = dn
+            infos[a:b] = inf
+        return self._last_obs.copy(), rewards, dones, infos
+
+    def close(self):
+        if getattr(self, "_closed", True):
+            return
+        self._closed = True
+        for c in self._conns:
+            try:
+                c.send(("close", None))
+            except (BrokenPipeError, OSError):
+                pass
+        for p in self._procs:
+            p.join(timeout=5)
+            if p.is_alive():
+                p.terminate()
+
+    def seed(self, seed=None):
+        return [seed] * self.num_envs
+
+
+def load_melee_checkpoint_policy_only(path, device):
+    """Extract just the policy state dict from a checkpoint, tolerating
+    the repurposed-index / renumbered-mechanic differences between the
+    old Phase 2 checkpoint and this Phase 3 retrain -- strict=False means
+    the shapes still match (12 actions, 57 obs, unchanged), only what
+    each index/observation region MEANS has moved."""
+    from stable_baselines3.common.save_util import load_from_zip_file
+    _, params, _ = load_from_zip_file(path, device=device, custom_objects={
+        "lr_schedule": lambda _: 0.0, "clip_range": lambda _: 0.0,
+    })
+    return params["policy"]
+
+
+class FlushCallback(BaseCallback):
+    def _on_step(self) -> bool:
+        sys.stdout.flush()
+        return True
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--party-size", type=int, required=True, choices=[2, 3, 4, 5])
+    ap.add_argument("--warm-start", required=True,
+                     help="Checkpoint to warm-start from (previous stage's best_model.zip, "
+                          "or the last pre-Phase-3 player checkpoint for the first stage).")
+    ap.add_argument("--out-dir", required=True)
+    ap.add_argument("--steps", type=int, default=3_000_000)
+    ap.add_argument("--n-games", type=int, default=8,
+                     help="Parallel game instances -- total pseudo-envs = n_games * party_size.")
+    ap.add_argument("--scale", type=float, default=0.85,
+                     help="Rough training-time BOSS_STAT_SCALE -- NOT calibrated. "
+                          "Recalibrate for real after training.")
+    ap.add_argument("--lr", type=float, default=3e-4)
+    ap.add_argument("--workers", type=int, default=0,
+                     help="Worker processes for env stepping. 0 = single-process (original "
+                          "behavior). N>0 = games split across N processes running in parallel "
+                          "on separate CPU cores. Set to your core count (Kaggle: check "
+                          "os.cpu_count()); more than cores gives no benefit.")
+    ap.add_argument("--n-steps", type=int, default=256,
+                     help="Steps per env per rollout. Rollout buffer = n_steps * total pseudo-envs.")
+    ap.add_argument("--batch-size", type=int, default=64,
+                     help="PPO minibatch size. Larger uses the GPU better per update.")
+    ap.add_argument("--smoke", action="store_true")
+    args = ap.parse_args()
+
+    steps = 1000 if args.smoke else args.steps
+    n_games = 2 if args.smoke else args.n_games
+
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    print(f"Device: {device}")
+    print(f"Party size: {args.party_size}v1  |  n_games={n_games}  |  "
+          f"pseudo-envs={n_games * args.party_size}")
+    print(f"Boss: SCRIPTED AI (no compatible RL boss checkpoint exists for the "
+          f"Phase 3 engine's 39-action space yet)")
+    print(f"Warm-start from: {args.warm_start}")
+    print(f"Steps: {steps}")
+
+    if args.workers > 0:
+        print(f"Env stepping: MULTIPROCESS, {args.workers} worker(s) "
+              f"(os.cpu_count()={os.cpu_count()})")
+        vec_env = MultiAgentMeleeVecEnvMP(
+            n_games=n_games, party_size=args.party_size, scale=args.scale,
+            device=device, n_workers=args.workers,
+        )
+    else:
+        print("Env stepping: single process (--workers 0)")
+        vec_env = MultiAgentMeleeVecEnvScriptedBoss(
+            n_games=n_games, party_size=args.party_size,
+            scale=args.scale, device=device,
+        )
+
+    model = MaskablePPO(
+        MeleePolicy, vec_env, verbose=1,
+        learning_rate=args.lr, n_steps=args.n_steps, batch_size=args.batch_size, n_epochs=10,
+        gamma=0.99, ent_coef=0.0, clip_range=0.3, device=device,
+        tensorboard_log=os.path.join(args.out_dir, "logs"),
+    )
+
+    print(f"Loading warm-start weights from {args.warm_start} (strict=False)")
+    policy_state = load_melee_checkpoint_policy_only(args.warm_start, device)
+    missing_unexpected = model.policy.load_state_dict(policy_state, strict=False)
+    if missing_unexpected.missing_keys:
+        print(f"  missing keys (random init): {missing_unexpected.missing_keys}")
+
+    os.makedirs(args.out_dir, exist_ok=True)
+
+    model.learn(total_timesteps=steps, callback=[FlushCallback()], progress_bar=False)
+
+    model.save(os.path.join(args.out_dir, "best_model"))
+    vec_env.close()
+    print(f"\nSaved -> {os.path.join(args.out_dir, 'best_model.zip')}")
+    print("\nIMPORTANT: this checkpoint needs full recalibration before its "
+          "BOSS_STAT_SCALE means anything. Also: once all 4 stages complete, "
+          "the boss itself needs a from-scratch training run against these "
+          "players (no compatible old boss checkpoint to warm-start from).")
+
+
+if __name__ == "__main__":
+    main()

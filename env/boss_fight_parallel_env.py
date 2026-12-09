@@ -6,7 +6,7 @@ PettingZoo ParallelEnv wrapping boss_env_phase6.BossEnv.
 ARCHITECTURE REALITY
 ====================
 BossEnv (boss_env_phase6.py) is a single-agent gym.Env:
-  - RL agent  = boss  (action: int, Discrete(20))
+  - RL agent  = boss  (action: int, Discrete(len(BossAction)) -- 39 as of Phase 3)
   - 1-5 party = scripted AIs  (PlayerRole: TANK/SWORDSMAN/MAGE)
   - BossEnv.step(action: int) runs full game tick incl. scripted players
 
@@ -79,7 +79,7 @@ Total player obs: 57  (unchanged size — reallocated reserved slots, no
 
 ACTION SPACES
 =============
-boss            Discrete(20)   — Phase 6 BossAction set + action masking
+boss            Discrete(len(BossAction))  — 39 as of Phase 3, grows with BossAction; action masking
 player_0..4     Discrete(13)   — padded to Mage max for SB3 stability
                                  true archetype space via true_action_space()
 
@@ -99,7 +99,7 @@ from pettingzoo import ParallelEnv
 
 try:
     from boss_env_phase6 import (
-        BossEnv, Config, PlayerRole,
+        BossEnv, Config, PlayerRole, BossAction,
         OBS_PLAYERS_START, PLAYER_OBS_SIZE,
         OBS_ACTION_START, OBS_COOLDOWN,
         OBS_THREAT_START, OBS_RECENCY_START,
@@ -285,7 +285,7 @@ class BossFightParallelEnv(ParallelEnv):
 
         # ---- Action spaces ------------------------------------------------
         self._action_spaces: Dict[str, spaces.Space] = {
-            "boss": spaces.Discrete(20),
+            "boss": spaces.Discrete(len(BossAction)),
         }
         for i in range(self.n_players):
             self._action_spaces[f"player_{i}"] = spaces.Discrete(MAX_SKILLS)
@@ -337,7 +337,7 @@ class BossFightParallelEnv(ParallelEnv):
     def true_action_space(self, agent: str) -> spaces.Discrete:
         """Archetype-correct Discrete space for current episode."""
         if agent == "boss":
-            return spaces.Discrete(20)
+            return spaces.Discrete(len(BossAction))
         return spaces.Discrete(ARCHETYPES[self._slot_archetype.get(agent, "mage")])
 
     def action_masks(self) -> Dict[str, np.ndarray]:
