@@ -1,0 +1,92 @@
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Users of this version of Gym should be able to simply replace 'import gym' with 'import gymnasium as gym' in the vast majority of cases.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Device: cuda
+Boss   : boss_s1_best.zip
+Players: player_policy_5v1_phase3.zip (FROZEN)   scale=0.85   episodes=100   deterministic
+Boss action space: 39 (policy output layer: 39)
+
+====================================================================
+OUTCOMES
+====================================================================
+  boss_wins   :   97  ( 97.0%)
+  players_win :    0  (  0.0%)
+  timeout     :    3  (  3.0%)
+  episode length: mean=30  min=12  max=200
+
+PHASE REACH
+  reached phase 2:  100  (100.0%)
+  reached phase 3:   95  ( 95.0%)
+  p1_only     (n=  0): boss wins   n/a  | players win   n/a  | timeout   n/a 
+  reached_p2  (n=  5): boss wins  60.0% | players win   0.0% | timeout  40.0%
+  reached_p3  (n= 95): boss wins  98.9% | players win   0.0% | timeout   1.1%
+
+BY MAGE COUNT IN PARTY (mage slots are scripted, not RL-driven)
+  0 mages   (n= 39): boss wins  94.9% | players win   0.0% | timeout   5.1%
+  1 mage    (n= 42): boss wins  97.6% | players win   0.0% | timeout   2.4%
+  2+ mages  (n= 19): boss wins 100.0% | players win   0.0% | timeout   0.0%
+
+MECHANIC COUNTERS (mean per episode)
+  ep_boss_headshots           :      7.24
+  ep_boss_backhits            :      4.48
+  ep_player_headshots         :      0.00
+  ep_player_backhits          :     11.17
+  ep_player_parry_successes   :      0.00
+  ep_player_dodge_successes   :      0.01
+  ep_dimensional_dmg_dealt    :    238.34
+  ep_phase_through_hits       :      1.74
+  ep_kills                    :      4.94
+  ep_damage_dealt             :   1033.28
+  ep_damage_taken             :    377.53
+  episodes with a disarm      :    0  (  0.0%)
+
+====================================================================
+ACTION USAGE (2989 boss decisions, 39 actions)
+====================================================================
+   0 ATTACK                       0   0.0%  
+   1 MOVE_N                       0   0.0%  
+   2 MOVE_S                       0   0.0%  
+   3 MOVE_E                       0   0.0%  
+   4 MOVE_W                       0   0.0%  
+   5 MOVE_NE                     13   0.4%  
+   6 MOVE_NW                      0   0.0%  
+   7 MOVE_SE                      9   0.3%  
+   8 MOVE_SW                      0   0.0%  
+   9 TARGET_0                     0   0.0%  
+  10 TARGET_1                     0   0.0%  
+  11 TARGET_2                     0   0.0%  
+  12 TARGET_3                     0   0.0%  
+  13 TARGET_4                     0   0.0%  
+  14 TARGET_CLOSEST               0   0.0%  
+  15 TARGET_LOWEST_HP           227   7.6%  ###
+  16 DODGE                        8   0.3%  
+  17 BLOCK                      194   6.5%  ##
+  18 PARRY                       99   3.3%  #
+  19 DELAYED_ATTACK             216   7.2%  ##
+  20 MOVE_UP                      0   0.0%  
+  21 MOVE_DOWN                  183   6.1%  ##
+  22 LIGHT_SLASH                  0   0.0%  
+  23 HEAVY_SLASH                364  12.2%  ####
+  24 THRUST                       0   0.0%  
+  25 SWEEP                       82   2.7%  #
+  26 MORDHAU_STRIKE               0   0.0%  
+  27 POMMEL_STRIKE                0   0.0%  
+  28 HALF_SWORD                   0   0.0%  
+  29 BIND                         0   0.0%  
+  30 DASH_ATTACK                 46   1.5%  
+  31 PHANTOM_READ                 0   0.0%  
+  32 HABIT_PUNISH                 0   0.0%  
+  33 DIMENSIONAL_SLASH            0   0.0%  
+  34 AURA_ACTIVATE             1078  36.1%  ##############
+  35 AURA_SLASH                   0   0.0%  
+  36 W_SHIFT                    468  15.7%  ######
+  37 DIMENSIONAL_REPOSITION       2   0.1%  
+  38 HYPERPLANE_SLASH             0   0.0%  
+
+  actions used at least once: 14/39
+  NEVER USED: ATTACK, MOVE_N, MOVE_S, MOVE_E, MOVE_W, MOVE_NW, MOVE_SW, TARGET_0, TARGET_1, TARGET_2, TARGET_3, TARGET_4, TARGET_CLOSEST, MOVE_UP, LIGHT_SLASH, THRUST, MORDHAU_STRIKE, POMMEL_STRIKE, HALF_SWORD, BIND, PHANTOM_READ, HABIT_PUNISH, DIMENSIONAL_SLASH, AURA_SLASH, HYPERPLANE_SLASH
+  share of decisions on actions 0-19 (the old pre-Phase-3 set): 25.6%
+  most-used action: AURA_ACTIVATE (36.1%)
+
+Player-policy NaN fallbacks: 0 (must be 0)
