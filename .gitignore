@@ -10,12 +10,23 @@ venv/
 # Logs
 logs/
 *.log
+*_log.txt
 training_log*.txt
-*_run_log.txt
 smoke_log.txt
+output_*_train.txt
 
-# Trained models
+# Trained models / checkpoints
 models/
+*.pth
+*.zip
+best_model/
+
+# Backup files
+*.bak
+*.backup
+
+# Training session artifacts (models, logs, curves)
+rl_boss_sessions_latest/
 
 # Jupyter
 .ipynb_checkpoints/
