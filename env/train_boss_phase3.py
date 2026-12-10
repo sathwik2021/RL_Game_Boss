@@ -163,6 +163,8 @@ def main():
     print("Phase 3 boss training — from scratch, vs frozen Phase 3 players")
     print("=" * 60)
     print(f"Device        : {device}")
+    from boss_env_phase6 import _LEGACY_BOSS_MECHANICS
+    print(f"Boss mechanics: {'LEGACY' if _LEGACY_BOSS_MECHANICS else 'FIXED'}")
     print(f"Envs          : {n_envs}  (workers={args.workers})")
     print(f"Scale         : {args.scale}  (UNCALIBRATED — see module docstring)")
     print(f"Melee model   : {args.melee_model} (FROZEN)")

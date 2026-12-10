@@ -1,0 +1,1 @@
+Snapshot of the code and checkpoints from boss training round 1 (pre-W_SHIFT-fix). Reference only. Do NOT copy code from here; the current code is env/ and policy/. Evaluate these checkpoints against the fixed engine, or with BOSS_LEGACY_MECHANICS=1 for the legacy engine.

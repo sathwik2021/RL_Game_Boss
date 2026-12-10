@@ -64,6 +64,8 @@ def main():
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     print(f"Device: {device}")
+    from boss_env_phase6 import _LEGACY_BOSS_MECHANICS
+    print(f"Boss mechanics: {'LEGACY (BOSS_LEGACY_MECHANICS=1)' if _LEGACY_BOSS_MECHANICS else 'FIXED (W_SHIFT cooldown, no-refresh aura, strike cancels intangibility)'}")
     print(f"Boss   : {args.boss_model}")
     print(f"Players: {args.melee_model} (FROZEN)   scale={args.scale}   "
           f"episodes={args.episodes}   {'stochastic' if args.stochastic else 'deterministic'}")

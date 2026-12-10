@@ -146,4 +146,92 @@ assert be4c._phase_shift_steps == 0
 env4.close(); env4b.close(); env4c.close()
 print("\nInvoluntary W_SHIFT mechanic PASSED\n")
 
+# ============================================================
+# 5. EXPLOIT FIX: W_SHIFT cooldown, no refresh, strike cancels
+#    intangibility, utility actions don't reset idle timer, AURA no-refresh
+# ============================================================
+print("--- exploit fix checks ---")
+assert cfg.W_SHIFT_COOLDOWN == 15 and cfg.INTANGIBLE_CANCEL_ON_STRIKE
+assert (not cfg.UTILITY_ACTIONS_RESET_IDLE_TIMER) and cfg.AURA_NO_REFRESH, \
+    "defaults must be the FIXED mechanics (unset BOSS_LEGACY_MECHANICS)"
+
+# 5a. cooldown blocks refresh
+env5, be5 = fresh_env(11, phase=3)
+assert be5.action_masks()[BossAction.W_SHIFT]
+be5._process_boss_action(int(BossAction.W_SHIFT), dist_before=0.0)
+assert be5._phase_shift_steps == cfg.W_SHIFT_DURATION
+assert be5._w_shift_cooldown == cfg.W_SHIFT_COOLDOWN
+assert not be5.action_masks()[BossAction.W_SHIFT], "W_SHIFT must be masked on cooldown"
+be5._phase_shift_steps = 1
+xy = (be5.boss_x, be5.boss_y)
+be5._process_boss_action(int(BossAction.W_SHIFT), dist_before=0.0)   # slipped past mask
+assert be5._phase_shift_steps == 1, "W_SHIFT refreshed during cooldown"
+assert (be5.boss_x, be5.boss_y) == xy, "W_SHIFT repositioned during cooldown"
+for _ in range(cfg.W_SHIFT_COOLDOWN):
+    be5._tick_cooldowns()
+assert be5._w_shift_cooldown == 0 and be5.action_masks()[BossAction.W_SHIFT]
+be5._process_boss_action(int(BossAction.W_SHIFT), dist_before=0.0)
+assert be5._phase_shift_steps == cfg.W_SHIFT_DURATION
+print("  cooldown / no refresh / mask: OK")
+
+# max uptime over 300 steps of spamming W_SHIFT every step <= duration/cooldown (+1 burst)
+be5._w_shift_cooldown = 0; be5._phase_shift_steps = 0
+up = 0
+for _ in range(300):
+    be5._process_boss_action(int(BossAction.W_SHIFT), dist_before=0.0)
+    up += be5._phase_shift_steps > 0
+    be5._tick_cooldowns()
+print(f"  spam-every-step uptime: {up}/300 = {up/300:.2f} (legacy would be 1.00)")
+assert up / 300 <= (cfg.W_SHIFT_DURATION + 1) / cfg.W_SHIFT_COOLDOWN + 0.02
+assert not (fresh_env(11, phase=2)[1].action_masks()[BossAction.W_SHIFT]), "W_SHIFT must be masked outside phase 3"
+env5.close()
+
+# 5b. a real strike ends intangibility
+env6, be6 = fresh_env(12, phase=3)
+tgt = be6.party[0]
+tgt.x, tgt.y, tgt.z = be6.boss_x + 1.0, be6.boss_y, be6.boss_z
+be6.target_idx = 0
+be6._phase_shift_steps = 3
+be6.boss_attack_cooldown = 0
+be6._process_boss_action(int(BossAction.ATTACK), dist_before=1.0)
+assert be6._phase_shift_steps == 0, "strike must end intangibility"
+print("  strike cancels intangibility: OK")
+env6.close()
+
+# 5c. W_SHIFT / AURA_ACTIVATE do not reset the idle timer
+env7, be7 = fresh_env(13, phase=3)
+be7._steps_since_attack = 7
+be7._process_boss_action(int(BossAction.W_SHIFT), dist_before=0.0)
+assert be7._steps_since_attack == 7, "W_SHIFT reset idle timer"
+be7._process_boss_action(int(BossAction.AURA_ACTIVATE), dist_before=0.0)
+assert be7._aura_active and be7._steps_since_attack == 7, "AURA_ACTIVATE reset idle timer"
+print("  idle timer untouched: OK")
+
+# 5d. AURA no refresh
+steps_before = be7._aura_steps
+be7._aura_steps -= 2
+stam = be7.boss_stamina
+be7._process_boss_action(int(BossAction.AURA_ACTIVATE), dist_before=0.0)
+assert be7._aura_steps == steps_before - 2 and be7.boss_stamina == stam, "AURA refreshed while active"
+assert not be7.action_masks()[BossAction.AURA_ACTIVATE]
+print("  AURA no-refresh + mask: OK")
+env7.close()
+
+# 5e. legacy flags reproduce old behavior (for A/B vs old checkpoints)
+lcfg = Config(MAX_PLAYERS=5, MIN_PLAYERS=5, BOSS_STAT_SCALE=0.8, W_SHIFT_COOLDOWN=0,
+              INTANGIBLE_CANCEL_ON_STRIKE=False, UTILITY_ACTIONS_RESET_IDLE_TIMER=True,
+              AURA_NO_REFRESH=False)
+lenv = BossFightParallelEnv(boss_trainable=True, players_trainable=True, config=lcfg)
+lenv.reset(seed=14)
+lb = lenv._env
+lb.boss_phase = 3; lb.boss_stamina = lcfg.BOSS_MAX_STAMINA
+lb._steps_since_attack = 7
+for _ in range(5):
+    lb._process_boss_action(int(BossAction.W_SHIFT), dist_before=0.0)
+    lb._tick_cooldowns()
+assert lb._phase_shift_steps > 0 and lb._steps_since_attack == 0 and lb.action_masks()[BossAction.W_SHIFT]
+print("  legacy flags reproduce old behavior: OK")
+lenv.close()
+print("\nExploit fix checks PASSED\n")
+
 print("\nALL CHECKS PASSED")

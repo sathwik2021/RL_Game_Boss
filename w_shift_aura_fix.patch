@@ -1,0 +1,246 @@
+diff --git a/env/boss_env_phase6.py b/env/boss_env_phase6.py
+index 244a8c9..ce2247f 100644
+--- a/env/boss_env_phase6.py
++++ b/env/boss_env_phase6.py
+@@ -527,6 +527,12 @@ N_BASE_OBS = 5
+ #  CONFIG
+ # ─────────────────────────────────────────────────────────────────────────────
+ 
++# Boss mechanics fix (W_SHIFT / AURA exploit patch). Set env var
++# BOSS_LEGACY_MECHANICS=1 to reproduce the pre-fix behavior, e.g. to A/B
++# an old checkpoint such as boss_s2_best. Inherited by SubprocVecEnv workers.
++_LEGACY_BOSS_MECHANICS = os.environ.get("BOSS_LEGACY_MECHANICS", "0") == "1"
++
++
+ @dataclass
+ class Config:
+     MAX_PLAYERS              : int   = 5
+@@ -683,6 +689,15 @@ class Config:
+     W_SHIFT_REPOSITION_DIST       : float = 15.0
+     W_SHIFT_INVOLUNTARY_HP_FRAC   : float = 0.05  # below this HP frac, W_SHIFT can trigger involuntarily
+     W_SHIFT_INVOLUNTARY_COOLDOWN  : int   = 15    # steps between involuntary triggers
++    # ── Exploit fix (W_SHIFT / AURA). Legacy values via BOSS_LEGACY_MECHANICS=1.
++    # Voluntary W_SHIFT cooldown in steps (0 = none = legacy: free permanent invulnerability).
++    W_SHIFT_COOLDOWN              : int   = field(default_factory=lambda: 0 if _LEGACY_BOSS_MECHANICS else 15)
++    # Any boss strike that actually fires ends PHASE_SHIFT / W_SHIFT intangibility.
++    INTANGIBLE_CANCEL_ON_STRIKE   : bool  = field(default_factory=lambda: _LEGACY_BOSS_MECHANICS is False)
++    # W_SHIFT / AURA_ACTIVATE reset the inactivity timer (legacy True = they dodge the -0.5 penalty).
++    UTILITY_ACTIONS_RESET_IDLE_TIMER : bool = field(default_factory=lambda: _LEGACY_BOSS_MECHANICS)
++    # AURA_ACTIVATE cannot be re-used while the aura is still active.
++    AURA_NO_REFRESH               : bool  = field(default_factory=lambda: _LEGACY_BOSS_MECHANICS is False)
+     DIMENSIONAL_REPOSITION_STAMINA_COST : float = 20.0
+     HYPERPLANE_SLASH_DMG_MULT     : float = 1.40
+     HYPERPLANE_SLASH_RANGE_MULT   : float = 1.00
+@@ -1365,6 +1380,7 @@ class BossEnv(gym.Env):
+         self._aura_active         : bool  = False
+         self._aura_steps          : int   = 0
+         self._w_shift_involuntary_cooldown : int = 0   # NEW — stage 4d
++        self._w_shift_cooldown    : int   = 0   # voluntary W_SHIFT cooldown (exploit fix)
+         self._last_move_vec       : np.ndarray = np.array([1.0, 0.0, 0.0])
+         self._taunt_target_idx    : int   = -1
+         self._taunt_remaining     : int   = 0
+@@ -1813,6 +1829,17 @@ class BossEnv(gym.Env):
+                 or self.boss_stamina < self.cfg.DELAY_STAMINA_COST):
+             mask[BossAction.DELAYED_ATTACK] = False
+ 
++        # Exploit fix: mask W_SHIFT while on cooldown / outside phase 3, and
++        # AURA_ACTIVATE while active, so the boss can't pick a no-op.
++        if self.cfg.W_SHIFT_COOLDOWN > 0 and (
++                self.boss_phase != 3 or self._w_shift_cooldown > 0):
++            mask[BossAction.W_SHIFT] = False
++        if self.cfg.AURA_NO_REFRESH and (
++                self.boss_phase < 2
++                or self._aura_active
++                or self.boss_stamina < self.cfg.STAMINA_COST_BLOCK):
++            mask[BossAction.AURA_ACTIVATE] = False
++
+         return mask
+ 
+     # ── Tick helpers ──────────────────────────────────────────────────
+@@ -1836,6 +1863,8 @@ class BossEnv(gym.Env):
+                 self._aura_active = False
+         if self._w_shift_involuntary_cooldown > 0:       # NEW — stage 4d
+             self._w_shift_involuntary_cooldown -= 1
++        if self._w_shift_cooldown > 0:
++            self._w_shift_cooldown -= 1
+         if (self.boss_phase == 3
+                 and self.boss_hp / self.cfg.BOSS_MAX_HP <= self.cfg.W_SHIFT_INVOLUNTARY_HP_FRAC
+                 and self._w_shift_involuntary_cooldown == 0
+@@ -2086,6 +2115,8 @@ class BossEnv(gym.Env):
+ 
+         self.boss_attack_cooldown = self.current_attack_cooldown
+         self._steps_since_attack  = 0
++        if self.cfg.INTANGIBLE_CANCEL_ON_STRIKE:
++            self._phase_shift_steps = 0   # striking ends intangibility
+ 
+         for tgt in targets:
+             raw_dmg  = self.current_attack_damage * dmg_mult
+@@ -2403,11 +2434,14 @@ class BossEnv(gym.Env):
+                 self._steps_since_attack = 0
+ 
+         elif boss_action == BossAction.AURA_ACTIVATE:
+-            if self.boss_phase >= 2 and self.boss_stamina >= self.cfg.STAMINA_COST_BLOCK:
++            if (self.boss_phase >= 2
++                    and self.boss_stamina >= self.cfg.STAMINA_COST_BLOCK
++                    and not (self.cfg.AURA_NO_REFRESH and self._aura_active)):
+                 self.boss_stamina  = max(0.0, self.boss_stamina - self.cfg.STAMINA_COST_BLOCK)
+                 self._aura_active  = True
+                 self._aura_steps   = self.cfg.AURA_DURATION
+-            self._steps_since_attack = 0
++            if self.cfg.UTILITY_ACTIONS_RESET_IDLE_TIMER:
++                self._steps_since_attack = 0
+ 
+         elif boss_action == BossAction.AURA_SLASH:
+             if self.boss_phase >= 2 and self._aura_active:
+@@ -2421,8 +2455,9 @@ class BossEnv(gym.Env):
+ 
+         # ── Phase 3 boss additions (Phase 3 stage 4d, z-axis reinterpretation) ──
+         elif boss_action == BossAction.W_SHIFT:
+-            if self.boss_phase == 3:
++            if self.boss_phase == 3 and self._w_shift_cooldown == 0:
+                 self._phase_shift_steps = self.cfg.W_SHIFT_DURATION
++                self._w_shift_cooldown  = self.cfg.W_SHIFT_COOLDOWN
+                 tgt = self.target
+                 if tgt is not None:
+                     angle = float(self.np_random.uniform(0, 2 * np.pi))
+@@ -2432,7 +2467,8 @@ class BossEnv(gym.Env):
+                     self.boss_y = float(np.clip(
+                         tgt.y + np.sin(angle) * self.cfg.W_SHIFT_REPOSITION_DIST,
+                         0.0, self.cfg.ARENA_SIZE))
+-            self._steps_since_attack = 0
++            if self.cfg.UTILITY_ACTIONS_RESET_IDLE_TIMER:
++                self._steps_since_attack = 0
+ 
+         elif boss_action == BossAction.DIMENSIONAL_REPOSITION:
+             if self.boss_phase == 3 and self.boss_stamina >= self.cfg.DIMENSIONAL_REPOSITION_STAMINA_COST:
+@@ -2731,6 +2767,7 @@ class BossEnv(gym.Env):
+         self._aura_active             = False
+         self._aura_steps              = 0
+         self._w_shift_involuntary_cooldown = 0   # NEW — stage 4d
++        self._w_shift_cooldown        = 0
+         self._last_move_vec           = np.array([1.0, 0.0, 0.0])
+         self._taunt_target_idx        = -1
+         self._taunt_remaining         = 0
+diff --git a/env/eval_boss_phase3.py b/env/eval_boss_phase3.py
+index 0b046e4..e7c468d 100644
+--- a/env/eval_boss_phase3.py
++++ b/env/eval_boss_phase3.py
+@@ -64,6 +64,8 @@ def main():
+ 
+     device = "cuda" if torch.cuda.is_available() else "cpu"
+     print(f"Device: {device}")
++    from boss_env_phase6 import _LEGACY_BOSS_MECHANICS
++    print(f"Boss mechanics: {'LEGACY (BOSS_LEGACY_MECHANICS=1)' if _LEGACY_BOSS_MECHANICS else 'FIXED (W_SHIFT cooldown, no-refresh aura, strike cancels intangibility)'}")
+     print(f"Boss   : {args.boss_model}")
+     print(f"Players: {args.melee_model} (FROZEN)   scale={args.scale}   "
+           f"episodes={args.episodes}   {'stochastic' if args.stochastic else 'deterministic'}")
+diff --git a/env/train_boss_phase3.py b/env/train_boss_phase3.py
+index 9a301a8..6bf30b2 100644
+--- a/env/train_boss_phase3.py
++++ b/env/train_boss_phase3.py
+@@ -163,6 +163,8 @@ def main():
+     print("Phase 3 boss training — from scratch, vs frozen Phase 3 players")
+     print("=" * 60)
+     print(f"Device        : {device}")
++    from boss_env_phase6 import _LEGACY_BOSS_MECHANICS
++    print(f"Boss mechanics: {'LEGACY' if _LEGACY_BOSS_MECHANICS else 'FIXED'}")
+     print(f"Envs          : {n_envs}  (workers={args.workers})")
+     print(f"Scale         : {args.scale}  (UNCALIBRATED — see module docstring)")
+     print(f"Melee model   : {args.melee_model} (FROZEN)")
+diff --git a/env/verify_phase3_boss.py b/env/verify_phase3_boss.py
+index fb3b33f..ff8f0d3 100644
+--- a/env/verify_phase3_boss.py
++++ b/env/verify_phase3_boss.py
+@@ -146,4 +146,92 @@ assert be4c._phase_shift_steps == 0
+ env4.close(); env4b.close(); env4c.close()
+ print("\nInvoluntary W_SHIFT mechanic PASSED\n")
+ 
++# ============================================================
++# 5. EXPLOIT FIX: W_SHIFT cooldown, no refresh, strike cancels
++#    intangibility, utility actions don't reset idle timer, AURA no-refresh
++# ============================================================
++print("--- exploit fix checks ---")
++assert cfg.W_SHIFT_COOLDOWN == 15 and cfg.INTANGIBLE_CANCEL_ON_STRIKE
++assert (not cfg.UTILITY_ACTIONS_RESET_IDLE_TIMER) and cfg.AURA_NO_REFRESH, \
++    "defaults must be the FIXED mechanics (unset BOSS_LEGACY_MECHANICS)"
++
++# 5a. cooldown blocks refresh
++env5, be5 = fresh_env(11, phase=3)
++assert be5.action_masks()[BossAction.W_SHIFT]
++be5._process_boss_action(int(BossAction.W_SHIFT), dist_before=0.0)
++assert be5._phase_shift_steps == cfg.W_SHIFT_DURATION
++assert be5._w_shift_cooldown == cfg.W_SHIFT_COOLDOWN
++assert not be5.action_masks()[BossAction.W_SHIFT], "W_SHIFT must be masked on cooldown"
++be5._phase_shift_steps = 1
++xy = (be5.boss_x, be5.boss_y)
++be5._process_boss_action(int(BossAction.W_SHIFT), dist_before=0.0)   # slipped past mask
++assert be5._phase_shift_steps == 1, "W_SHIFT refreshed during cooldown"
++assert (be5.boss_x, be5.boss_y) == xy, "W_SHIFT repositioned during cooldown"
++for _ in range(cfg.W_SHIFT_COOLDOWN):
++    be5._tick_cooldowns()
++assert be5._w_shift_cooldown == 0 and be5.action_masks()[BossAction.W_SHIFT]
++be5._process_boss_action(int(BossAction.W_SHIFT), dist_before=0.0)
++assert be5._phase_shift_steps == cfg.W_SHIFT_DURATION
++print("  cooldown / no refresh / mask: OK")
++
++# max uptime over 300 steps of spamming W_SHIFT every step <= duration/cooldown (+1 burst)
++be5._w_shift_cooldown = 0; be5._phase_shift_steps = 0
++up = 0
++for _ in range(300):
++    be5._process_boss_action(int(BossAction.W_SHIFT), dist_before=0.0)
++    up += be5._phase_shift_steps > 0
++    be5._tick_cooldowns()
++print(f"  spam-every-step uptime: {up}/300 = {up/300:.2f} (legacy would be 1.00)")
++assert up / 300 <= (cfg.W_SHIFT_DURATION + 1) / cfg.W_SHIFT_COOLDOWN + 0.02
++assert not (fresh_env(11, phase=2)[1].action_masks()[BossAction.W_SHIFT]), "W_SHIFT must be masked outside phase 3"
++env5.close()
++
++# 5b. a real strike ends intangibility
++env6, be6 = fresh_env(12, phase=3)
++tgt = be6.party[0]
++tgt.x, tgt.y, tgt.z = be6.boss_x + 1.0, be6.boss_y, be6.boss_z
++be6.target_idx = 0
++be6._phase_shift_steps = 3
++be6.boss_attack_cooldown = 0
++be6._process_boss_action(int(BossAction.ATTACK), dist_before=1.0)
++assert be6._phase_shift_steps == 0, "strike must end intangibility"
++print("  strike cancels intangibility: OK")
++env6.close()
++
++# 5c. W_SHIFT / AURA_ACTIVATE do not reset the idle timer
++env7, be7 = fresh_env(13, phase=3)
++be7._steps_since_attack = 7
++be7._process_boss_action(int(BossAction.W_SHIFT), dist_before=0.0)
++assert be7._steps_since_attack == 7, "W_SHIFT reset idle timer"
++be7._process_boss_action(int(BossAction.AURA_ACTIVATE), dist_before=0.0)
++assert be7._aura_active and be7._steps_since_attack == 7, "AURA_ACTIVATE reset idle timer"
++print("  idle timer untouched: OK")
++
++# 5d. AURA no refresh
++steps_before = be7._aura_steps
++be7._aura_steps -= 2
++stam = be7.boss_stamina
++be7._process_boss_action(int(BossAction.AURA_ACTIVATE), dist_before=0.0)
++assert be7._aura_steps == steps_before - 2 and be7.boss_stamina == stam, "AURA refreshed while active"
++assert not be7.action_masks()[BossAction.AURA_ACTIVATE]
++print("  AURA no-refresh + mask: OK")
++env7.close()
++
++# 5e. legacy flags reproduce old behavior (for A/B vs old checkpoints)
++lcfg = Config(MAX_PLAYERS=5, MIN_PLAYERS=5, BOSS_STAT_SCALE=0.8, W_SHIFT_COOLDOWN=0,
++              INTANGIBLE_CANCEL_ON_STRIKE=False, UTILITY_ACTIONS_RESET_IDLE_TIMER=True,
++              AURA_NO_REFRESH=False)
++lenv = BossFightParallelEnv(boss_trainable=True, players_trainable=True, config=lcfg)
++lenv.reset(seed=14)
++lb = lenv._env
++lb.boss_phase = 3; lb.boss_stamina = lcfg.BOSS_MAX_STAMINA
++lb._steps_since_attack = 7
++for _ in range(5):
++    lb._process_boss_action(int(BossAction.W_SHIFT), dist_before=0.0)
++    lb._tick_cooldowns()
++assert lb._phase_shift_steps > 0 and lb._steps_since_attack == 0 and lb.action_masks()[BossAction.W_SHIFT]
++print("  legacy flags reproduce old behavior: OK")
++lenv.close()
++print("\nExploit fix checks PASSED\n")
++
+ print("\nALL CHECKS PASSED")

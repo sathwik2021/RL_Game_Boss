@@ -527,6 +527,12 @@ N_BASE_OBS = 5
 #  CONFIG
 # ─────────────────────────────────────────────────────────────────────────────
 
+# Boss mechanics fix (W_SHIFT / AURA exploit patch). Set env var
+# BOSS_LEGACY_MECHANICS=1 to reproduce the pre-fix behavior, e.g. to A/B
+# an old checkpoint such as boss_s2_best. Inherited by SubprocVecEnv workers.
+_LEGACY_BOSS_MECHANICS = os.environ.get("BOSS_LEGACY_MECHANICS", "0") == "1"
+
+
 @dataclass
 class Config:
     MAX_PLAYERS              : int   = 5
@@ -683,6 +689,15 @@ class Config:
     W_SHIFT_REPOSITION_DIST       : float = 15.0
     W_SHIFT_INVOLUNTARY_HP_FRAC   : float = 0.05  # below this HP frac, W_SHIFT can trigger involuntarily
     W_SHIFT_INVOLUNTARY_COOLDOWN  : int   = 15    # steps between involuntary triggers
+    # ── Exploit fix (W_SHIFT / AURA). Legacy values via BOSS_LEGACY_MECHANICS=1.
+    # Voluntary W_SHIFT cooldown in steps (0 = none = legacy: free permanent invulnerability).
+    W_SHIFT_COOLDOWN              : int   = field(default_factory=lambda: 0 if _LEGACY_BOSS_MECHANICS else 15)
+    # Any boss strike that actually fires ends PHASE_SHIFT / W_SHIFT intangibility.
+    INTANGIBLE_CANCEL_ON_STRIKE   : bool  = field(default_factory=lambda: _LEGACY_BOSS_MECHANICS is False)
+    # W_SHIFT / AURA_ACTIVATE reset the inactivity timer (legacy True = they dodge the -0.5 penalty).
+    UTILITY_ACTIONS_RESET_IDLE_TIMER : bool = field(default_factory=lambda: _LEGACY_BOSS_MECHANICS)
+    # AURA_ACTIVATE cannot be re-used while the aura is still active.
+    AURA_NO_REFRESH               : bool  = field(default_factory=lambda: _LEGACY_BOSS_MECHANICS is False)
     DIMENSIONAL_REPOSITION_STAMINA_COST : float = 20.0
     HYPERPLANE_SLASH_DMG_MULT     : float = 1.40
     HYPERPLANE_SLASH_RANGE_MULT   : float = 1.00
@@ -1365,6 +1380,7 @@ class BossEnv(gym.Env):
         self._aura_active         : bool  = False
         self._aura_steps          : int   = 0
         self._w_shift_involuntary_cooldown : int = 0   # NEW — stage 4d
+        self._w_shift_cooldown    : int   = 0   # voluntary W_SHIFT cooldown (exploit fix)
         self._last_move_vec       : np.ndarray = np.array([1.0, 0.0, 0.0])
         self._taunt_target_idx    : int   = -1
         self._taunt_remaining     : int   = 0
@@ -1813,6 +1829,17 @@ class BossEnv(gym.Env):
                 or self.boss_stamina < self.cfg.DELAY_STAMINA_COST):
             mask[BossAction.DELAYED_ATTACK] = False
 
+        # Exploit fix: mask W_SHIFT while on cooldown / outside phase 3, and
+        # AURA_ACTIVATE while active, so the boss can't pick a no-op.
+        if self.cfg.W_SHIFT_COOLDOWN > 0 and (
+                self.boss_phase != 3 or self._w_shift_cooldown > 0):
+            mask[BossAction.W_SHIFT] = False
+        if self.cfg.AURA_NO_REFRESH and (
+                self.boss_phase < 2
+                or self._aura_active
+                or self.boss_stamina < self.cfg.STAMINA_COST_BLOCK):
+            mask[BossAction.AURA_ACTIVATE] = False
+
         return mask
 
     # ── Tick helpers ──────────────────────────────────────────────────
@@ -1836,6 +1863,8 @@ class BossEnv(gym.Env):
                 self._aura_active = False
         if self._w_shift_involuntary_cooldown > 0:       # NEW — stage 4d
             self._w_shift_involuntary_cooldown -= 1
+        if self._w_shift_cooldown > 0:
+            self._w_shift_cooldown -= 1
         if (self.boss_phase == 3
                 and self.boss_hp / self.cfg.BOSS_MAX_HP <= self.cfg.W_SHIFT_INVOLUNTARY_HP_FRAC
                 and self._w_shift_involuntary_cooldown == 0
@@ -2086,6 +2115,8 @@ class BossEnv(gym.Env):
 
         self.boss_attack_cooldown = self.current_attack_cooldown
         self._steps_since_attack  = 0
+        if self.cfg.INTANGIBLE_CANCEL_ON_STRIKE:
+            self._phase_shift_steps = 0   # striking ends intangibility
 
         for tgt in targets:
             raw_dmg  = self.current_attack_damage * dmg_mult
@@ -2403,11 +2434,14 @@ class BossEnv(gym.Env):
                 self._steps_since_attack = 0
 
         elif boss_action == BossAction.AURA_ACTIVATE:
-            if self.boss_phase >= 2 and self.boss_stamina >= self.cfg.STAMINA_COST_BLOCK:
+            if (self.boss_phase >= 2
+                    and self.boss_stamina >= self.cfg.STAMINA_COST_BLOCK
+                    and not (self.cfg.AURA_NO_REFRESH and self._aura_active)):
                 self.boss_stamina  = max(0.0, self.boss_stamina - self.cfg.STAMINA_COST_BLOCK)
                 self._aura_active  = True
                 self._aura_steps   = self.cfg.AURA_DURATION
-            self._steps_since_attack = 0
+            if self.cfg.UTILITY_ACTIONS_RESET_IDLE_TIMER:
+                self._steps_since_attack = 0
 
         elif boss_action == BossAction.AURA_SLASH:
             if self.boss_phase >= 2 and self._aura_active:
@@ -2421,8 +2455,9 @@ class BossEnv(gym.Env):
 
         # ── Phase 3 boss additions (Phase 3 stage 4d, z-axis reinterpretation) ──
         elif boss_action == BossAction.W_SHIFT:
-            if self.boss_phase == 3:
+            if self.boss_phase == 3 and self._w_shift_cooldown == 0:
                 self._phase_shift_steps = self.cfg.W_SHIFT_DURATION
+                self._w_shift_cooldown  = self.cfg.W_SHIFT_COOLDOWN
                 tgt = self.target
                 if tgt is not None:
                     angle = float(self.np_random.uniform(0, 2 * np.pi))
@@ -2432,7 +2467,8 @@ class BossEnv(gym.Env):
                     self.boss_y = float(np.clip(
                         tgt.y + np.sin(angle) * self.cfg.W_SHIFT_REPOSITION_DIST,
                         0.0, self.cfg.ARENA_SIZE))
-            self._steps_since_attack = 0
+            if self.cfg.UTILITY_ACTIONS_RESET_IDLE_TIMER:
+                self._steps_since_attack = 0
 
         elif boss_action == BossAction.DIMENSIONAL_REPOSITION:
             if self.boss_phase == 3 and self.boss_stamina >= self.cfg.DIMENSIONAL_REPOSITION_STAMINA_COST:
@@ -2731,6 +2767,7 @@ class BossEnv(gym.Env):
         self._aura_active             = False
         self._aura_steps              = 0
         self._w_shift_involuntary_cooldown = 0   # NEW — stage 4d
+        self._w_shift_cooldown        = 0
         self._last_move_vec           = np.array([1.0, 0.0, 0.0])
         self._taunt_target_idx        = -1
         self._taunt_remaining         = 0
