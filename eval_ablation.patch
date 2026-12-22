@@ -1,0 +1,78 @@
+diff --git a/env/eval_boss_phase3.py b/env/eval_boss_phase3.py
+index e7c468d..fcd029f 100644
+--- a/env/eval_boss_phase3.py
++++ b/env/eval_boss_phase3.py
+@@ -51,6 +51,10 @@ def _parse_args() -> argparse.Namespace:
+     p.add_argument("--stochastic", action="store_true",
+                    help="Sample boss actions instead of taking the argmax. Training-time "
+                         "behavior is stochastic; deterministic is the stricter test.")
++    p.add_argument("--mask-actions", default="",
++                   help="Comma-separated BossAction names to FORBID at eval time (ablation), "
++                        "e.g. DIMENSIONAL_REPOSITION,MOVE_DOWN. The boss was not trained "
++                        "without them, so a result is a pessimistic bound, not a verdict.")
+     return p.parse_args()
+ 
+ 
+@@ -79,7 +83,19 @@ def main():
+         print("[FATAL] checkpoint action count does not match the env -- wrong checkpoint?")
+         sys.exit(1)
+ 
++    banned = []
++    if args.mask_actions.strip():
++        for nm in args.mask_actions.split(","):
++            nm = nm.strip()
++            if nm not in BossAction.__members__:
++                print(f"[FATAL] unknown action name in --mask-actions: {nm!r}")
++                sys.exit(1)
++            banned.append(int(BossAction[nm]))
++        print(f"ABLATION: forbidding {args.mask_actions}")
++
+     action_counts = collections.Counter()
++    phase_action_counts = {1: collections.Counter(), 2: collections.Counter(),
++                           3: collections.Counter()}
+     outcomes = collections.Counter()
+     by_phase = {"p1_only": collections.Counter(), "reached_p2": collections.Counter(),
+                 "reached_p3": collections.Counter()}
+@@ -96,10 +112,14 @@ def main():
+         done, steps, info = False, 0, {}
+         disarmed_any = False
+         while not done and steps < args.max_steps:
+-            mask = env.action_masks()
++            mask = np.array(env.action_masks(), dtype=bool)
++            for b in banned:
++                mask[b] = False
++            ph = min(max(int(env._penv._env.boss_phase), 1), 3)
+             action, _ = boss.predict(obs, deterministic=not args.stochastic, action_masks=mask)
+             action = int(action.item())
+             action_counts[action] += 1
++            phase_action_counts[ph][action] += 1
+             obs, rew, term, trunc, info = env.step(action)
+             disarmed_any = disarmed_any or bool(info.get("is_disarmed", False))
+             done = term or trunc
+@@ -182,6 +202,26 @@ def main():
+     if top[1] / max(total_steps, 1) > 0.6:
+         print("  [FLAG] one action makes up >60% of decisions -- possibly degenerate policy.")
+ 
++    print("\n" + "=" * 68)
++    print("ACTION USAGE BY BOSS PHASE (decisions taken while boss was in that phase)")
++    print("=" * 68)
++    ph_tot = {k: sum(v.values()) for k, v in phase_action_counts.items()}
++    print("  decisions per episode (mean): " + "   ".join(
++        f"P{k}={ph_tot[k] / n:5.1f}" for k in (1, 2, 3)))
++    print(f"  {'action':22s} {'P1':>14s} {'P2':>14s} {'P3':>14s}")
++    for a, _c in action_counts.most_common(14):
++        cells = []
++        for k in (1, 2, 3):
++            c = phase_action_counts[k][a]
++            cells.append(f"{c:6d} {100.0 * c / max(ph_tot[k], 1):5.1f}%")
++        print(f"  {BossAction(a).name:22s} {cells[0]:>14s} {cells[1]:>14s} {cells[2]:>14s}")
++    for nm in ("DIMENSIONAL_REPOSITION", "W_SHIFT", "AURA_ACTIVATE"):
++        a = int(BossAction[nm])
++        early = phase_action_counts[1][a] + phase_action_counts[2][a]
++        print(f"  {nm}: {early} picks while boss was in phase 1/2 "
++              f"(phase-3-only action -> these are no-ops)" if nm != "AURA_ACTIVATE" else
++              f"  {nm}: {phase_action_counts[1][a]} picks in phase 1 (needs phase>=2 -> no-ops)")
++
+     print(f"\nPlayer-policy NaN fallbacks: {env.nan_fallback_count} (must be 0)")
+     env.close()
+ 
