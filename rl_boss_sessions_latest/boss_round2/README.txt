@@ -1,0 +1,1 @@
+Boss round 2. FIXED mechanics (W_SHIFT cooldown etc.), scale 0.85, vs frozen player_policy_5v1_phase3. Run stopped by 10h timeout at 2.33M steps. boss_r2_best_1512000.zip = best eval point (step 1,512,000, noisy single-eval peak). No final_model: the one in the Kaggle output was a smoke-test leftover.
