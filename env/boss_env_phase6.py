@@ -749,6 +749,12 @@ class Config:
     REWARD_ATTACK_LOW_HP     : float =  0.03
     REWARD_TANK_TUNNEL       : float = -0.04
     REWARD_INACTIVITY        : float = -0.5
+    # ── Player-side reward shaping (used only by player training; default 0 = off,
+    #    so boss training / eval / verify behavior is unchanged).
+    PLAYER_REWARD_DEATH         : float = 0.0   # penalty on the step a player dies
+    PLAYER_REWARD_DAMAGE_TAKEN  : float = 0.0   # penalty per FULL max-HP of damage a player takes
+    PLAYER_REWARD_PARRY         : float = 0.0   # bonus per successful player parry (team event, to alive players)
+    PLAYER_REWARD_DODGE         : float = 0.0   # bonus per successful player dodge (team event, to alive players)
     INACTIVITY_THRESHOLD     : int   =  20
 
     # Phase 4 rewards

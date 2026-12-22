@@ -449,6 +449,11 @@ class BossFightParallelEnv(ParallelEnv):
         raw_prev = self._last_info.get("dmg_taken_by_slot", [])
         prev_dmg_by_slot: list = list(raw_prev) + [0.0] * (self.n_players - len(raw_prev))
 
+        _party = self._env.party
+        _prev_hp = [float(pl.hp) for pl in _party]
+        _prev_parry = int(self._last_info.get("ep_player_parry_successes", 0))
+        _prev_dodge = int(self._last_info.get("ep_player_dodge_successes", 0))
+
         boss_obs, boss_reward, terminated, truncated, env_info = self._env.step(boss_action)
         boss_reward = float(boss_reward)
         self._last_info = env_info
@@ -478,6 +483,19 @@ class BossFightParallelEnv(ParallelEnv):
             player_rew  = 0.0
             player_rew += delta_dmg * 0.1
             player_rew -= 0.001
+            # Optional shaping (all weights default 0.0 -> no effect).
+            _c = self._env.cfg
+            if slot < len(_party) and (_c.PLAYER_REWARD_DEATH or _c.PLAYER_REWARD_DAMAGE_TAKEN
+                                       or _c.PLAYER_REWARD_PARRY or _c.PLAYER_REWARD_DODGE):
+                _pl = _party[slot]
+                _was_alive = _prev_hp[slot] > 0.0
+                if _was_alive:
+                    _max_hp = max(float(_pl.stats.max_hp), 1.0)
+                    player_rew -= _c.PLAYER_REWARD_DAMAGE_TAKEN * max(0.0, _prev_hp[slot] - float(_pl.hp)) / _max_hp
+                    if float(_pl.hp) <= 0.0:
+                        player_rew -= _c.PLAYER_REWARD_DEATH
+                    player_rew += _c.PLAYER_REWARD_PARRY * max(0, int(env_info.get("ep_player_parry_successes", 0)) - _prev_parry)
+                    player_rew += _c.PLAYER_REWARD_DODGE * max(0, int(env_info.get("ep_player_dodge_successes", 0)) - _prev_dodge)
             if boss_killed:
                 player_rew += 50.0
             elif bool(terminated) and n_alive_now == 0:
