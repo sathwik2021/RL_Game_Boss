@@ -343,6 +343,76 @@ def atomic_write(out_path, measured_rows):
         raise
 
 
+def _ensure_zip(path):
+    # Kaggle auto-unzips dataset zips into directories; SB3 needs a .zip file.
+    import shutil as _shutil
+    if os.path.isdir(path):
+        zip_path = path.rstrip("/\\") + "_repacked.zip"
+        print(f"  {path} is a directory (auto-unzip). Re-zipping -> {zip_path}")
+        _shutil.make_archive(zip_path.replace(".zip", ""), "zip", root_dir=path)
+        return zip_path
+    return path
+
+
+def load_models(boss_path, player_path, device):
+    print(f"Loading frozen boss onto {device} ...", flush=True)
+    frozen_boss = MaskablePPO.load(boss_path, device=device, custom_objects={
+        "learning_rate": 0.0,
+        "lr_schedule": lambda _: 0.0,
+        "clip_range": lambda _: 0.0,
+    })
+    frozen_boss.policy.set_training_mode(False)
+
+    print(f"Loading player checkpoint {player_path} onto {device} ...", flush=True)
+    from stable_baselines3.common.save_util import load_from_zip_file
+    _, params, _ = load_from_zip_file(player_path, device=device, custom_objects={
+        "lr_schedule": lambda _: 0.0, "clip_range": lambda _: 0.0,
+    })
+    import gymnasium as _gym
+    from gymnasium import spaces as _spaces
+
+    class _DummyMeleeEnv(_gym.Env):
+        def __init__(self):
+            super().__init__()
+            self.observation_space = _spaces.Box(low=-np.inf, high=np.inf,
+                                                   shape=(PLAYER_OBS_SIZE_NEW,), dtype=np.float32)
+            self.action_space = _spaces.Discrete(MAX_MELEE_ACTIONS)
+        def action_masks(self):
+            return np.ones(MAX_MELEE_ACTIONS, dtype=bool)
+        def reset(self, seed=None, options=None):
+            return np.zeros(PLAYER_OBS_SIZE_NEW, dtype=np.float32), {}
+        def step(self, action):
+            return np.zeros(PLAYER_OBS_SIZE_NEW, dtype=np.float32), 0.0, True, False, {}
+
+    joint_model = MaskablePPO(MeleePolicy, _DummyMeleeEnv(), device=device)
+    joint_model.policy.load_state_dict(params["policy"], strict=False)
+    joint_model.policy.set_training_mode(False)
+    return frozen_boss, joint_model
+
+
+_W = {}
+
+
+def _worker_init(boss_path, player_path):
+    torch.set_num_threads(1)
+    _W["boss"], _W["players"] = load_models(boss_path, player_path, "cpu")
+
+
+def _worker_calibrate(job):
+    """Runs one composition in a worker; returns (index, key, row, captured_log)."""
+    global N_EPISODES_SCAN, N_EPISODES_REFINE, N_EPISODES_CONFIRM
+    import io, contextlib
+    i, combo, is_recheck, rc_confirm_n, rc_half_width, (n_scan, n_refine, n_confirm) = job
+    N_EPISODES_SCAN, N_EPISODES_REFINE, N_EPISODES_CONFIRM = n_scan, n_refine, n_confirm
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        print(f"Measuring composition: {combo}{'  [RECHECK: wider window]' if is_recheck else ''}")
+        row = calibrate(combo, _W["boss"], _W["players"],
+                        confirm_n=rc_confirm_n if is_recheck else None,
+                        refine_half_width=rc_half_width if is_recheck else None)
+    return i, ",".join(combo), row, buf.getvalue()
+
+
 def main():
     global N_EPISODES_SCAN, N_EPISODES_REFINE, N_EPISODES_CONFIRM
 
@@ -379,6 +449,11 @@ def main():
                      help=f"Episodes for refine pass (default: {N_EPISODES_REFINE})")
     ap.add_argument("--n-confirm", type=int, default=N_EPISODES_CONFIRM,
                      help=f"Episodes for confirm pass (default: {N_EPISODES_CONFIRM})")
+    ap.add_argument("--workers", type=int, default=1,
+                     help="Parallel worker processes, one composition per worker (CPU inference). "
+                          "1 = original sequential behavior. Suggested: cpu_count - 2.")
+    ap.add_argument("--device", default=None,
+                     help="cpu / cuda. Default: cuda if available when --workers 1, else cpu.")
     args = ap.parse_args()
 
     N_EPISODES_SCAN = args.n_scan
@@ -431,75 +506,53 @@ def main():
     recheck_confirm_n = args.recheck_confirm_n or (N_EPISODES_CONFIRM * 2)
     recheck_refine_half_width = args.recheck_refine_half_width or (REFINE_HALF_WIDTH * 2)
 
-    # Kaggle auto-unzips dataset zips into directories.  MaskablePPO.load()
-    # and load_from_zip_file() both require a .zip file path.  If the user
-    # passes a directory (because Kaggle unzipped it), re-zip on the fly.
-    import shutil as _shutil
-
-    def _ensure_zip(path):
-        if os.path.isdir(path):
-            zip_path = path.rstrip("/\\") + "_repacked.zip"
-            print(f"  {path} is a directory (Kaggle auto-unzip). Re-zipping -> {zip_path}")
-            _shutil.make_archive(zip_path.replace(".zip", ""), "zip", root_dir=path)
-            return zip_path
-        return path
-
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    print(f"Loading frozen boss onto {device} ...")
+    device = args.device or ("cuda" if (torch.cuda.is_available() and args.workers <= 1) else "cpu")
     boss_path = _ensure_zip(args.boss_model)
-    frozen_boss = MaskablePPO.load(boss_path, device=device, custom_objects={
-        "learning_rate": 0.0,
-        "lr_schedule": lambda _: 0.0,
-        "clip_range": lambda _: 0.0,
-    })
-    frozen_boss.policy.set_training_mode(False)
-
-    print(f"Loading joint Phase 2 checkpoint from {args.joint_model} onto {device} ...")
-    from stable_baselines3.common.save_util import load_from_zip_file
     player_path = _ensure_zip(args.joint_model)
-    _, params, _ = load_from_zip_file(player_path, device=device, custom_objects={
-        "lr_schedule": lambda _: 0.0, "clip_range": lambda _: 0.0,
-    })
-    import gymnasium as _gym
-    from gymnasium import spaces as _spaces
 
-    class _DummyMeleeEnv(_gym.Env):
-        def __init__(self):
-            super().__init__()
-            self.observation_space = _spaces.Box(low=-np.inf, high=np.inf,
-                                                   shape=(PLAYER_OBS_SIZE_NEW,), dtype=np.float32)
-            self.action_space = _spaces.Discrete(MAX_MELEE_ACTIONS)
-        def action_masks(self):
-            return np.ones(MAX_MELEE_ACTIONS, dtype=bool)
-        def reset(self, seed=None, options=None):
-            return np.zeros(PLAYER_OBS_SIZE_NEW, dtype=np.float32), {}
-        def step(self, action):
-            return np.zeros(PLAYER_OBS_SIZE_NEW, dtype=np.float32), 0.0, True, False, {}
-
-    joint_model = MaskablePPO(MeleePolicy, _DummyMeleeEnv(), device=device)
-    joint_model.policy.load_state_dict(params["policy"], strict=False)
-    joint_model.policy.set_training_mode(False)
-
+    todo = []
     for i, combo in enumerate(combos):
         key = ",".join(combo)
         if key in measured_rows:
             print(f"[{i+1}/{len(combos)}] {key} -- already measured, skipping")
             continue
-        is_recheck = key in recheck_keys
-        print(f"[{i+1}/{len(combos)}] {'-'*50}")
-        tag = "  [RECHECK: wider window]" if is_recheck else ""
-        print(f"Measuring composition: {combo}{tag}")
-        if is_recheck:
-            row = calibrate(combo, frozen_boss, joint_model,
-                             confirm_n=recheck_confirm_n, refine_half_width=recheck_refine_half_width)
-        else:
-            row = calibrate(combo, frozen_boss, joint_model)
+        todo.append((i, combo, key in recheck_keys))
+
+    def _record(key, row, tag=""):
         measured_rows[key] = row
         atomic_write(out_path, measured_rows)
         if row["status"] == "NO_BRACKET_FOUND":
-            print(f"  -> {row['status']}")
+            print(f"  -> {key}: {row['status']}{tag}", flush=True)
         else:
-            print(f"  -> {row['status']}  scale={row['scale']:.4f}  confirm_wr={row['confirm_wr']*100:.1f}%")
+            print(f"  -> {key}: {row['status']}  scale={row['scale']:.4f}  "
+                  f"confirm_wr={row['confirm_wr']*100:.1f}%{tag}", flush=True)
+
+    if args.workers <= 1:
+        frozen_boss, joint_model = load_models(boss_path, player_path, device)
+        for i, combo, is_recheck in todo:
+            key = ",".join(combo)
+            print(f"[{i+1}/{len(combos)}] {'-'*50}")
+            tag = "  [RECHECK: wider window]" if is_recheck else ""
+            print(f"Measuring composition: {combo}{tag}")
+            row = calibrate(combo, frozen_boss, joint_model,
+                             confirm_n=recheck_confirm_n if is_recheck else None,
+                             refine_half_width=recheck_refine_half_width if is_recheck else None)
+            _record(key, row)
+    else:
+        import multiprocessing as mp
+        print(f"Parallel: {args.workers} worker(s), {len(todo)} composition(s) to measure (CPU inference).")
+        jobs = [(i, combo, is_recheck, recheck_confirm_n, recheck_refine_half_width,
+                 (N_EPISODES_SCAN, N_EPISODES_REFINE, N_EPISODES_CONFIRM))
+                for i, combo, is_recheck in todo]
+        ctx = mp.get_context("spawn")
+        done_n = 0
+        with ctx.Pool(processes=args.workers, initializer=_worker_init,
+                      initargs=(boss_path, player_path)) as pool:
+            for i, key, row, log in pool.imap_unordered(_worker_calibrate, jobs):
+                done_n += 1
+                print(f"[{done_n}/{len(todo)}] finished #{i+1}: {key}")
+                print(log, end="")
+                _record(key, row)
 
     print(f"\nWrote {out_path}: {len(measured_rows)}/{len(combos)} compositions measured.")
     print("Done.")
