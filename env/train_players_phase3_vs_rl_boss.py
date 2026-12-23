@@ -511,6 +511,10 @@ def main():
                     help="Boss takes argmax actions. Default samples (training-time behavior).")
     ap.add_argument("--save-every", type=int, default=200_000,
                     help="Save latest.zip every N steps (0 = only at the end).")
+    ap.add_argument("--head-temp", type=float, default=1.0,
+                    help="Warm-start only: divide the per-archetype action-head weights AND biases "
+                         "by this factor (logit temperature). >1 softens a saturated warm-started "
+                         "policy so rare actions like parry/dodge get tried. 1.0 = unchanged.")
     ap.add_argument("--warm-start", required=True,
                      help="Checkpoint to warm-start from (previous stage's best_model.zip, "
                           "or the last pre-Phase-3 player checkpoint for the first stage).")
@@ -579,11 +583,19 @@ def main():
         tensorboard_log=os.path.join(args.out_dir, "logs"),
     )
 
-    print(f"Loading warm-start weights from {args.warm_start} (strict=False)")
-    policy_state = load_melee_checkpoint_policy_only(args.warm_start, device)
-    missing_unexpected = model.policy.load_state_dict(policy_state, strict=False)
-    if missing_unexpected.missing_keys:
-        print(f"  missing keys (random init): {missing_unexpected.missing_keys}")
+    if str(args.warm_start).lower() == "none":
+        print("NO warm-start: training from scratch")
+    else:
+        print(f"Loading warm-start weights from {args.warm_start} (strict=False)")
+        policy_state = load_melee_checkpoint_policy_only(args.warm_start, device)
+        missing_unexpected = model.policy.load_state_dict(policy_state, strict=False)
+        if missing_unexpected.missing_keys:
+            print(f"  missing keys (random init): {missing_unexpected.missing_keys}")
+        if args.head_temp != 1.0:
+            with torch.no_grad():
+                for name, prm in model.policy.action_heads.named_parameters():
+                    prm.div_(args.head_temp)
+            print(f"  action heads tempered: logits / {args.head_temp}")
 
     os.makedirs(args.out_dir, exist_ok=True)
 
