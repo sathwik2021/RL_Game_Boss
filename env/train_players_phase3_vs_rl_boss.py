@@ -475,6 +475,7 @@ class TrainingMonitor(BaseCallback):
             self._last_save = self.num_timesteps
             os.makedirs(self.out_dir, exist_ok=True)
             self.model.save(os.path.join(self.out_dir, "latest"))
+            self.model.save(os.path.join(self.out_dir, f"step_{self.num_timesteps}"))
             print(f"[monitor] saved latest.zip at step {self.num_timesteps}", flush=True)
         return True
 
