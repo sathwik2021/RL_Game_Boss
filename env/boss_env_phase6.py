@@ -751,6 +751,10 @@ class Config:
     REWARD_INACTIVITY        : float = -0.5
     # ── Player-side reward shaping (used only by player training; default 0 = off,
     #    so boss training / eval / verify behavior is unchanged).
+    # Player obs slots [48:57]: own defense state + "boss is targeting me / ready to strike".
+    # Default ON. Set env var PLAYER_DEFENSE_OBS=0 to get the legacy all-zero slots
+    # (needed to evaluate old player checkpoints trained before these slots carried data).
+    PLAYER_OBS_DEFENSE_INFO     : bool  = field(default_factory=lambda: os.environ.get("PLAYER_DEFENSE_OBS", "1") != "0")
     PLAYER_REWARD_DEATH         : float = 0.0   # penalty on the step a player dies
     PLAYER_REWARD_DAMAGE_TAKEN  : float = 0.0   # penalty per FULL max-HP of damage a player takes
     PLAYER_REWARD_PARRY         : float = 0.0   # bonus per successful player parry (team event, to alive players)

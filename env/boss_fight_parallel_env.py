@@ -579,7 +579,8 @@ class BossFightParallelEnv(ParallelEnv):
         [45]  own z / ARENA_HEIGHT — NEW, 3D migration
         [46]  own vz / MAX_PLAYER_SPEED — NEW, 3D migration
         [47]  boss z / ARENA_HEIGHT — NEW, 3D migration
-        [48:57] zeros (still reserved)
+        [48:57] own defense state + boss strike telegraph (see build code); zeros if
+                cfg.PLAYER_OBS_DEFENSE_INFO is False
         """
         e   = self._env
         cfg = self._cfg
@@ -628,6 +629,17 @@ class BossFightParallelEnv(ParallelEnv):
             obs[45] = float(np.clip(p.z / cfg.ARENA_HEIGHT, 0.0, 1.0))          # NEW, was reserved
             obs[46] = float(np.clip(p.vz / _MAX_PLAYER_SPEED, -1.0, 1.0))       # NEW, was reserved
             obs[47] = float(np.clip(e.boss_z / cfg.ARENA_HEIGHT, 0.0, 1.0))     # NEW, was reserved
+            if cfg.PLAYER_OBS_DEFENSE_INFO:
+                # Own defense state + boss strike telegraph (previously invisible to players).
+                obs[48] = 1.0 if p.parry_window > 0 else 0.0
+                obs[49] = float(np.clip(p.parry_cooldown / max(cfg.PLAYER_PARRY_COOLDOWN, 1), 0.0, 1.0))
+                obs[50] = 1.0 if p.dodge_iframes > 0 else 0.0
+                obs[51] = float(np.clip(p.dodge_cooldown / max(cfg.PLAYER_DODGE_COOLDOWN, 1), 0.0, 1.0))
+                obs[52] = 1.0 if p.block_active > 0 else 0.0
+                obs[53] = float(np.clip(p.block_cooldown / max(cfg.PLAYER_BLOCK_COOLDOWN, 1), 0.0, 1.0))
+                obs[54] = 1.0 if int(e.target_idx) == slot else 0.0          # boss is targeting me
+                obs[55] = 1.0 if e.boss_attack_cooldown == 0 else 0.0        # boss can strike now
+                obs[56] = float(np.clip(e.boss_attack_cooldown / 6.0, 0.0, 1.0))
 
         # ── ALLY-OBS FIX: [25:45] — 4 allies x 5 floats ──────────────
         # Fixed slot order: iterate party indices 0..n_players-1, skip self,
@@ -658,7 +670,7 @@ class BossFightParallelEnv(ParallelEnv):
             # can learn "this slot is empty" from all-zero pattern +
             # obs[13] n_alive_norm giving party-size context)
             ally_write_idx += 1
-        # [48:57] remain zero — still reserved (was [45:57]; 3 slots now used for z/vz/boss_z)
+        # [48:57]: defense info when cfg.PLAYER_OBS_DEFENSE_INFO (default), else zeros (legacy)
 
         return obs
 

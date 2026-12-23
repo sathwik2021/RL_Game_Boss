@@ -519,6 +519,10 @@ def main():
     ap.add_argument("--n-games", type=int, default=8,
                      help="Parallel game instances -- total pseudo-envs = n_games * party_size.")
     ap.add_argument("--lr", type=float, default=3e-4)
+    ap.add_argument("--ent-coef", type=float, default=0.0,
+                    help="PPO entropy bonus. Default 0.0 = old behavior (policy collapses toward "
+                         "deterministic, so rare actions like parry are never tried). Use ~0.02 "
+                         "to keep exploring.")
     ap.add_argument("--workers", type=int, default=0,
                      help="Worker processes for env stepping. 0 = single-process (original "
                           "behavior). N>0 = games split across N processes running in parallel "
@@ -571,7 +575,7 @@ def main():
     model = MaskablePPO(
         MeleePolicy, vec_env, verbose=1,
         learning_rate=args.lr, n_steps=args.n_steps, batch_size=args.batch_size, n_epochs=10,
-        gamma=0.99, ent_coef=0.0, clip_range=0.3, device=device,
+        gamma=0.99, ent_coef=args.ent_coef, clip_range=0.3, device=device,
         tensorboard_log=os.path.join(args.out_dir, "logs"),
     )
 
