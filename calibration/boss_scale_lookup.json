@@ -1,0 +1,1540 @@
+{
+ "meta": {
+  "party_size": 5,
+  "target_win_rate": 0.4,
+  "players": "player_policy_5v1_phase3",
+  "boss": "boss_r2_best_1512000",
+  "mechanics": "FIXED",
+  "deterministic_eval": true,
+  "player_defense_obs": false,
+  "compositions": 252
+ },
+ "fallback_model": {
+  "weights_per_slot": {
+   "tank": 0.1456,
+   "swordsman": 0.1102,
+   "knight_sword": 0.1149,
+   "knight_spear": 0.1238,
+   "archer": 0.1013,
+   "mage": 0.1375
+  },
+  "rmse": 0.0221,
+  "r2": 0.787,
+  "fit_rows": 236,
+  "note": "scale ~= sum(count_i * weight_i); fallback only for compositions not in the table"
+ },
+ "table": {
+  "archer,archer,archer,archer,archer": {
+   "scale": 0.516,
+   "win_rate": 0.353,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,archer,archer,knight_spear": {
+   "scale": 0.5351,
+   "win_rate": 0.423,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,archer,archer,knight_sword": {
+   "scale": 0.5219,
+   "win_rate": 0.41,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,archer,archer,mage": {
+   "scale": 0.5606,
+   "win_rate": 0.403,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,archer,archer,swordsman": {
+   "scale": 0.5233,
+   "win_rate": 0.389,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,archer,archer,tank": {
+   "scale": 0.535,
+   "win_rate": 0.414,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,archer,knight_spear,knight_spear": {
+   "scale": 0.539,
+   "win_rate": 0.417,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,archer,knight_spear,knight_sword": {
+   "scale": 0.5353,
+   "win_rate": 0.594,
+   "status": "OFF_TARGET_RECHECK",
+   "quality": "cliff"
+  },
+  "archer,archer,archer,knight_spear,mage": {
+   "scale": 0.5775,
+   "win_rate": 0.412,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,archer,knight_spear,swordsman": {
+   "scale": 0.55,
+   "win_rate": 0.244,
+   "status": "NO_STABLE_BAND",
+   "quality": "plateau"
+  },
+  "archer,archer,archer,knight_spear,tank": {
+   "scale": 0.555,
+   "win_rate": 0.357,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,archer,knight_sword,knight_sword": {
+   "scale": 0.5353,
+   "win_rate": 0.519,
+   "status": "OFF_TARGET_RECHECK",
+   "quality": "near"
+  },
+  "archer,archer,archer,knight_sword,mage": {
+   "scale": 0.5676,
+   "win_rate": 0.421,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,archer,knight_sword,swordsman": {
+   "scale": 0.5352,
+   "win_rate": 0.466,
+   "status": "OFF_TARGET_RECHECK",
+   "quality": "near"
+  },
+  "archer,archer,archer,knight_sword,tank": {
+   "scale": 0.555,
+   "win_rate": 0.371,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,archer,mage,mage": {
+   "scale": 0.5832,
+   "win_rate": 0.445,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,archer,mage,swordsman": {
+   "scale": 0.5888,
+   "win_rate": 0.432,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,archer,mage,tank": {
+   "scale": 0.6023,
+   "win_rate": 0.381,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,archer,swordsman,swordsman": {
+   "scale": 0.5351,
+   "win_rate": 0.437,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,archer,swordsman,tank": {
+   "scale": 0.5462,
+   "win_rate": 0.434,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,archer,tank,tank": {
+   "scale": 0.5698,
+   "win_rate": 0.456,
+   "status": "OFF_TARGET_RECHECK",
+   "quality": "near"
+  },
+  "archer,archer,knight_spear,knight_spear,knight_spear": {
+   "scale": 0.5675,
+   "win_rate": 0.416,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,knight_spear,knight_spear,knight_sword": {
+   "scale": 0.5563,
+   "win_rate": 0.414,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,knight_spear,knight_spear,mage": {
+   "scale": 0.6066,
+   "win_rate": 0.433,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,knight_spear,knight_spear,swordsman": {
+   "scale": 0.5517,
+   "win_rate": 0.407,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,knight_spear,knight_spear,tank": {
+   "scale": 0.5498,
+   "win_rate": 0.423,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,knight_spear,knight_sword,knight_sword": {
+   "scale": 0.5474,
+   "win_rate": 0.449,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,knight_spear,knight_sword,mage": {
+   "scale": 0.5933,
+   "win_rate": 0.435,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,knight_spear,knight_sword,swordsman": {
+   "scale": 0.5473,
+   "win_rate": 0.388,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,knight_spear,knight_sword,tank": {
+   "scale": 0.5466,
+   "win_rate": 0.418,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,knight_spear,mage,mage": {
+   "scale": 0.5945,
+   "win_rate": 0.388,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,knight_spear,mage,swordsman": {
+   "scale": 0.6148,
+   "win_rate": 0.385,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,knight_spear,mage,tank": {
+   "scale": 0.617,
+   "win_rate": 0.403,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,knight_spear,swordsman,swordsman": {
+   "scale": 0.5373,
+   "win_rate": 0.395,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,knight_spear,swordsman,tank": {
+   "scale": 0.5503,
+   "win_rate": 0.365,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,knight_spear,tank,tank": {
+   "scale": 0.6058,
+   "win_rate": 0.409,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,knight_sword,knight_sword,knight_sword": {
+   "scale": 0.5432,
+   "win_rate": 0.386,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,knight_sword,knight_sword,mage": {
+   "scale": 0.5869,
+   "win_rate": 0.408,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,knight_sword,knight_sword,swordsman": {
+   "scale": 0.5361,
+   "win_rate": 0.399,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,knight_sword,knight_sword,tank": {
+   "scale": 0.5429,
+   "win_rate": 0.413,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,knight_sword,mage,mage": {
+   "scale": 0.5834,
+   "win_rate": 0.388,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,knight_sword,mage,swordsman": {
+   "scale": 0.6122,
+   "win_rate": 0.417,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,knight_sword,mage,tank": {
+   "scale": 0.613,
+   "win_rate": 0.38,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,knight_sword,swordsman,swordsman": {
+   "scale": 0.5354,
+   "win_rate": 0.358,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,knight_sword,swordsman,tank": {
+   "scale": 0.5414,
+   "win_rate": 0.434,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,knight_sword,tank,tank": {
+   "scale": 0.5933,
+   "win_rate": 0.435,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,mage,mage,mage": {
+   "scale": 0.5917,
+   "win_rate": 0.41,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,mage,mage,swordsman": {
+   "scale": 0.5835,
+   "win_rate": 0.358,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,mage,mage,tank": {
+   "scale": 0.5894,
+   "win_rate": 0.387,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,mage,swordsman,swordsman": {
+   "scale": 0.6025,
+   "win_rate": 0.355,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,mage,swordsman,tank": {
+   "scale": 0.6154,
+   "win_rate": 0.375,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,mage,tank,tank": {
+   "scale": 0.6505,
+   "win_rate": 0.391,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,swordsman,swordsman,swordsman": {
+   "scale": 0.5353,
+   "win_rate": 0.538,
+   "status": "OFF_TARGET_RECHECK",
+   "quality": "near"
+  },
+  "archer,archer,swordsman,swordsman,tank": {
+   "scale": 0.5556,
+   "win_rate": 0.4,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,swordsman,tank,tank": {
+   "scale": 0.5978,
+   "win_rate": 0.41,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,archer,tank,tank,tank": {
+   "scale": 0.6627,
+   "win_rate": 0.395,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,knight_spear,knight_spear,knight_spear": {
+   "scale": 0.622,
+   "win_rate": 0.359,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,knight_spear,knight_spear,knight_sword": {
+   "scale": 0.6019,
+   "win_rate": 0.408,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,knight_spear,knight_spear,mage": {
+   "scale": 0.6188,
+   "win_rate": 0.465,
+   "status": "OFF_TARGET_RECHECK",
+   "quality": "near"
+  },
+  "archer,knight_spear,knight_spear,knight_spear,swordsman": {
+   "scale": 0.5968,
+   "win_rate": 0.386,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,knight_spear,knight_spear,tank": {
+   "scale": 0.5942,
+   "win_rate": 0.389,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,knight_spear,knight_sword,knight_sword": {
+   "scale": 0.5815,
+   "win_rate": 0.407,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,knight_spear,knight_sword,mage": {
+   "scale": 0.6181,
+   "win_rate": 0.42,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,knight_spear,knight_sword,swordsman": {
+   "scale": 0.5733,
+   "win_rate": 0.402,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,knight_spear,knight_sword,tank": {
+   "scale": 0.57,
+   "win_rate": 0.435,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,knight_spear,mage,mage": {
+   "scale": 0.6124,
+   "win_rate": 0.399,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,knight_spear,mage,swordsman": {
+   "scale": 0.6396,
+   "win_rate": 0.387,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,knight_spear,mage,tank": {
+   "scale": 0.6392,
+   "win_rate": 0.444,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,knight_spear,swordsman,swordsman": {
+   "scale": 0.56,
+   "win_rate": 0.44,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,knight_spear,swordsman,tank": {
+   "scale": 0.5753,
+   "win_rate": 0.365,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,knight_spear,tank,tank": {
+   "scale": 0.6323,
+   "win_rate": 0.384,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,knight_sword,knight_sword,knight_sword": {
+   "scale": 0.5752,
+   "win_rate": 0.367,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,knight_sword,knight_sword,mage": {
+   "scale": 0.6155,
+   "win_rate": 0.376,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,knight_sword,knight_sword,swordsman": {
+   "scale": 0.5569,
+   "win_rate": 0.46,
+   "status": "OFF_TARGET_RECHECK",
+   "quality": "near"
+  },
+  "archer,knight_spear,knight_sword,knight_sword,tank": {
+   "scale": 0.5687,
+   "win_rate": 0.407,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,knight_sword,mage,mage": {
+   "scale": 0.6079,
+   "win_rate": 0.395,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,knight_sword,mage,swordsman": {
+   "scale": 0.623,
+   "win_rate": 0.431,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,knight_sword,mage,tank": {
+   "scale": 0.6343,
+   "win_rate": 0.443,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,knight_sword,swordsman,swordsman": {
+   "scale": 0.553,
+   "win_rate": 0.415,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,knight_sword,swordsman,tank": {
+   "scale": 0.5589,
+   "win_rate": 0.402,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,knight_sword,tank,tank": {
+   "scale": 0.6265,
+   "win_rate": 0.379,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,mage,mage,mage": {
+   "scale": 0.5887,
+   "win_rate": 0.473,
+   "status": "OFF_TARGET_RECHECK",
+   "quality": "near"
+  },
+  "archer,knight_spear,mage,mage,swordsman": {
+   "scale": 0.6106,
+   "win_rate": 0.397,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,mage,mage,tank": {
+   "scale": 0.6196,
+   "win_rate": 0.4,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,mage,swordsman,swordsman": {
+   "scale": 0.6166,
+   "win_rate": 0.391,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,mage,swordsman,tank": {
+   "scale": 0.6228,
+   "win_rate": 0.446,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,mage,tank,tank": {
+   "scale": 0.6783,
+   "win_rate": 0.424,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,swordsman,swordsman,swordsman": {
+   "scale": 0.5479,
+   "win_rate": 0.354,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,swordsman,swordsman,tank": {
+   "scale": 0.5493,
+   "win_rate": 0.4,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,swordsman,tank,tank": {
+   "scale": 0.6177,
+   "win_rate": 0.38,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_spear,tank,tank,tank": {
+   "scale": 0.68,
+   "win_rate": 0.415,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_sword,knight_sword,knight_sword,knight_sword": {
+   "scale": 0.5614,
+   "win_rate": 0.377,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_sword,knight_sword,knight_sword,mage": {
+   "scale": 0.6108,
+   "win_rate": 0.403,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_sword,knight_sword,knight_sword,swordsman": {
+   "scale": 0.5513,
+   "win_rate": 0.399,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_sword,knight_sword,knight_sword,tank": {
+   "scale": 0.5613,
+   "win_rate": 0.394,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_sword,knight_sword,mage,mage": {
+   "scale": 0.6019,
+   "win_rate": 0.391,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_sword,knight_sword,mage,swordsman": {
+   "scale": 0.6149,
+   "win_rate": 0.447,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_sword,knight_sword,mage,tank": {
+   "scale": 0.6243,
+   "win_rate": 0.395,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_sword,knight_sword,swordsman,swordsman": {
+   "scale": 0.5478,
+   "win_rate": 0.381,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_sword,knight_sword,swordsman,tank": {
+   "scale": 0.5479,
+   "win_rate": 0.413,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_sword,knight_sword,tank,tank": {
+   "scale": 0.6155,
+   "win_rate": 0.386,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_sword,mage,mage,mage": {
+   "scale": 0.6094,
+   "win_rate": 0.419,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_sword,mage,mage,swordsman": {
+   "scale": 0.592,
+   "win_rate": 0.402,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_sword,mage,mage,tank": {
+   "scale": 0.6029,
+   "win_rate": 0.405,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_sword,mage,swordsman,swordsman": {
+   "scale": 0.61,
+   "win_rate": 0.445,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_sword,mage,swordsman,tank": {
+   "scale": 0.6192,
+   "win_rate": 0.409,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_sword,mage,tank,tank": {
+   "scale": 0.6609,
+   "win_rate": 0.405,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_sword,swordsman,swordsman,swordsman": {
+   "scale": 0.59,
+   "win_rate": 0.235,
+   "status": "NO_STABLE_BAND",
+   "quality": "plateau"
+  },
+  "archer,knight_sword,swordsman,swordsman,tank": {
+   "scale": 0.55,
+   "win_rate": 0.399,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_sword,swordsman,tank,tank": {
+   "scale": 0.6059,
+   "win_rate": 0.417,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,knight_sword,tank,tank,tank": {
+   "scale": 0.6677,
+   "win_rate": 0.448,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,mage,mage,mage,mage": {
+   "scale": 0.659,
+   "win_rate": 0.414,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,mage,mage,mage,swordsman": {
+   "scale": 0.6095,
+   "win_rate": 0.436,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,mage,mage,mage,tank": {
+   "scale": 0.6467,
+   "win_rate": 0.426,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,mage,mage,swordsman,swordsman": {
+   "scale": 0.5839,
+   "win_rate": 0.423,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,mage,mage,swordsman,tank": {
+   "scale": 0.6031,
+   "win_rate": 0.415,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,mage,mage,tank,tank": {
+   "scale": 0.6336,
+   "win_rate": 0.419,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,mage,swordsman,swordsman,swordsman": {
+   "scale": 0.5992,
+   "win_rate": 0.427,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,mage,swordsman,swordsman,tank": {
+   "scale": 0.61,
+   "win_rate": 0.411,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,mage,swordsman,tank,tank": {
+   "scale": 0.6664,
+   "win_rate": 0.379,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,mage,tank,tank,tank": {
+   "scale": 0.706,
+   "win_rate": 0.368,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,swordsman,swordsman,swordsman,swordsman": {
+   "scale": 0.5401,
+   "win_rate": 0.357,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,swordsman,swordsman,swordsman,tank": {
+   "scale": 0.55,
+   "win_rate": 0.419,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,swordsman,swordsman,tank,tank": {
+   "scale": 0.606,
+   "win_rate": 0.408,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,swordsman,tank,tank,tank": {
+   "scale": 0.6753,
+   "win_rate": 0.397,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "archer,tank,tank,tank,tank": {
+   "scale": 0.7267,
+   "win_rate": 0.383,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,knight_spear,knight_spear,knight_spear": {
+   "scale": 0.6349,
+   "win_rate": 0.363,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,knight_spear,knight_spear,knight_sword": {
+   "scale": 0.6345,
+   "win_rate": 0.277,
+   "status": "OFF_TARGET_RECHECK",
+   "quality": "cliff"
+  },
+  "knight_spear,knight_spear,knight_spear,knight_spear,mage": {
+   "scale": 0.6354,
+   "win_rate": 0.419,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,knight_spear,knight_spear,swordsman": {
+   "scale": 0.6346,
+   "win_rate": 0.265,
+   "status": "OFF_TARGET_RECHECK",
+   "quality": "cliff"
+  },
+  "knight_spear,knight_spear,knight_spear,knight_spear,tank": {
+   "scale": 0.6291,
+   "win_rate": 0.427,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,knight_spear,knight_sword,knight_sword": {
+   "scale": 0.6222,
+   "win_rate": 0.407,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,knight_spear,knight_sword,mage": {
+   "scale": 0.6346,
+   "win_rate": 0.395,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,knight_spear,knight_sword,swordsman": {
+   "scale": 0.6205,
+   "win_rate": 0.385,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,knight_spear,knight_sword,tank": {
+   "scale": 0.6132,
+   "win_rate": 0.438,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,knight_spear,mage,mage": {
+   "scale": 0.6259,
+   "win_rate": 0.42,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,knight_spear,mage,swordsman": {
+   "scale": 0.6475,
+   "win_rate": 0.427,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,knight_spear,mage,tank": {
+   "scale": 0.6707,
+   "win_rate": 0.421,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,knight_spear,swordsman,swordsman": {
+   "scale": 0.6133,
+   "win_rate": 0.403,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,knight_spear,swordsman,tank": {
+   "scale": 0.6108,
+   "win_rate": 0.39,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,knight_spear,tank,tank": {
+   "scale": 0.6347,
+   "win_rate": 0.32,
+   "status": "OFF_TARGET_RECHECK",
+   "quality": "near"
+  },
+  "knight_spear,knight_spear,knight_sword,knight_sword,knight_sword": {
+   "scale": 0.605,
+   "win_rate": 0.456,
+   "status": "OFF_TARGET_RECHECK",
+   "quality": "near"
+  },
+  "knight_spear,knight_spear,knight_sword,knight_sword,mage": {
+   "scale": 0.6278,
+   "win_rate": 0.405,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,knight_sword,knight_sword,swordsman": {
+   "scale": 0.5999,
+   "win_rate": 0.447,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,knight_sword,knight_sword,tank": {
+   "scale": 0.6096,
+   "win_rate": 0.399,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,knight_sword,mage,mage": {
+   "scale": 0.6257,
+   "win_rate": 0.446,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,knight_sword,mage,swordsman": {
+   "scale": 0.6428,
+   "win_rate": 0.387,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,knight_sword,mage,tank": {
+   "scale": 0.65,
+   "win_rate": 0.438,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,knight_sword,swordsman,swordsman": {
+   "scale": 0.596,
+   "win_rate": 0.421,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,knight_sword,swordsman,tank": {
+   "scale": 0.5968,
+   "win_rate": 0.41,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,knight_sword,tank,tank": {
+   "scale": 0.6328,
+   "win_rate": 0.445,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,mage,mage,mage": {
+   "scale": 0.6108,
+   "win_rate": 0.401,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,mage,mage,swordsman": {
+   "scale": 0.6247,
+   "win_rate": 0.431,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,mage,mage,tank": {
+   "scale": 0.6298,
+   "win_rate": 0.471,
+   "status": "OFF_TARGET_RECHECK",
+   "quality": "near"
+  },
+  "knight_spear,knight_spear,mage,swordsman,swordsman": {
+   "scale": 0.6315,
+   "win_rate": 0.413,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,mage,swordsman,tank": {
+   "scale": 0.643,
+   "win_rate": 0.409,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,mage,tank,tank": {
+   "scale": 0.7089,
+   "win_rate": 0.389,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,swordsman,swordsman,swordsman": {
+   "scale": 0.5846,
+   "win_rate": 0.405,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,swordsman,swordsman,tank": {
+   "scale": 0.585,
+   "win_rate": 0.417,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,swordsman,tank,tank": {
+   "scale": 0.6291,
+   "win_rate": 0.415,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_spear,tank,tank,tank": {
+   "scale": 0.6916,
+   "win_rate": 0.376,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_sword,knight_sword,knight_sword,knight_sword": {
+   "scale": 0.6014,
+   "win_rate": 0.405,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_sword,knight_sword,knight_sword,mage": {
+   "scale": 0.622,
+   "win_rate": 0.407,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_sword,knight_sword,knight_sword,swordsman": {
+   "scale": 0.588,
+   "win_rate": 0.438,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_sword,knight_sword,knight_sword,tank": {
+   "scale": 0.5958,
+   "win_rate": 0.409,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_sword,knight_sword,mage,mage": {
+   "scale": 0.6252,
+   "win_rate": 0.401,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_sword,knight_sword,mage,swordsman": {
+   "scale": 0.6417,
+   "win_rate": 0.387,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_sword,knight_sword,mage,tank": {
+   "scale": 0.648,
+   "win_rate": 0.402,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_sword,knight_sword,swordsman,swordsman": {
+   "scale": 0.5833,
+   "win_rate": 0.411,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_sword,knight_sword,swordsman,tank": {
+   "scale": 0.5799,
+   "win_rate": 0.411,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_sword,knight_sword,tank,tank": {
+   "scale": 0.6239,
+   "win_rate": 0.417,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_sword,mage,mage,mage": {
+   "scale": 0.6192,
+   "win_rate": 0.413,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_sword,mage,mage,swordsman": {
+   "scale": 0.6326,
+   "win_rate": 0.383,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_sword,mage,mage,tank": {
+   "scale": 0.63,
+   "win_rate": 0.411,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_sword,mage,swordsman,swordsman": {
+   "scale": 0.6231,
+   "win_rate": 0.41,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_sword,mage,swordsman,tank": {
+   "scale": 0.6384,
+   "win_rate": 0.39,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_sword,mage,tank,tank": {
+   "scale": 0.6874,
+   "win_rate": 0.406,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_sword,swordsman,swordsman,swordsman": {
+   "scale": 0.5744,
+   "win_rate": 0.383,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_sword,swordsman,swordsman,tank": {
+   "scale": 0.5758,
+   "win_rate": 0.405,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_sword,swordsman,tank,tank": {
+   "scale": 0.6187,
+   "win_rate": 0.442,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,knight_sword,tank,tank,tank": {
+   "scale": 0.6823,
+   "win_rate": 0.445,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,mage,mage,mage,mage": {
+   "scale": 0.6539,
+   "win_rate": 0.411,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,mage,mage,mage,swordsman": {
+   "scale": 0.6382,
+   "win_rate": 0.361,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,mage,mage,mage,tank": {
+   "scale": 0.6603,
+   "win_rate": 0.405,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,mage,mage,swordsman,swordsman": {
+   "scale": 0.6233,
+   "win_rate": 0.402,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,mage,mage,swordsman,tank": {
+   "scale": 0.6363,
+   "win_rate": 0.385,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,mage,mage,tank,tank": {
+   "scale": 0.6539,
+   "win_rate": 0.425,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,mage,swordsman,swordsman,swordsman": {
+   "scale": 0.6161,
+   "win_rate": 0.442,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,mage,swordsman,swordsman,tank": {
+   "scale": 0.6247,
+   "win_rate": 0.425,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,mage,swordsman,tank,tank": {
+   "scale": 0.687,
+   "win_rate": 0.386,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,mage,tank,tank,tank": {
+   "scale": 0.7261,
+   "win_rate": 0.4,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,swordsman,swordsman,swordsman,swordsman": {
+   "scale": 0.5586,
+   "win_rate": 0.413,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,swordsman,swordsman,swordsman,tank": {
+   "scale": 0.5653,
+   "win_rate": 0.411,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,swordsman,swordsman,tank,tank": {
+   "scale": 0.6165,
+   "win_rate": 0.437,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,swordsman,tank,tank,tank": {
+   "scale": 0.6848,
+   "win_rate": 0.438,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_spear,tank,tank,tank,tank": {
+   "scale": 0.7288,
+   "win_rate": 0.437,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,knight_sword,knight_sword,knight_sword,knight_sword": {
+   "scale": 0.5869,
+   "win_rate": 0.395,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,knight_sword,knight_sword,knight_sword,mage": {
+   "scale": 0.6129,
+   "win_rate": 0.412,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,knight_sword,knight_sword,knight_sword,swordsman": {
+   "scale": 0.5915,
+   "win_rate": 0.37,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,knight_sword,knight_sword,knight_sword,tank": {
+   "scale": 0.5906,
+   "win_rate": 0.376,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,knight_sword,knight_sword,mage,mage": {
+   "scale": 0.6151,
+   "win_rate": 0.387,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,knight_sword,knight_sword,mage,swordsman": {
+   "scale": 0.6338,
+   "win_rate": 0.423,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,knight_sword,knight_sword,mage,tank": {
+   "scale": 0.6395,
+   "win_rate": 0.407,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,knight_sword,knight_sword,swordsman,swordsman": {
+   "scale": 0.5697,
+   "win_rate": 0.408,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,knight_sword,knight_sword,swordsman,tank": {
+   "scale": 0.5739,
+   "win_rate": 0.431,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,knight_sword,knight_sword,tank,tank": {
+   "scale": 0.6109,
+   "win_rate": 0.444,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,knight_sword,mage,mage,mage": {
+   "scale": 0.6171,
+   "win_rate": 0.431,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,knight_sword,mage,mage,swordsman": {
+   "scale": 0.61,
+   "win_rate": 0.419,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,knight_sword,mage,mage,tank": {
+   "scale": 0.6188,
+   "win_rate": 0.411,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,knight_sword,mage,swordsman,swordsman": {
+   "scale": 0.6155,
+   "win_rate": 0.405,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,knight_sword,mage,swordsman,tank": {
+   "scale": 0.6267,
+   "win_rate": 0.402,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,knight_sword,mage,tank,tank": {
+   "scale": 0.6735,
+   "win_rate": 0.415,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,knight_sword,swordsman,swordsman,swordsman": {
+   "scale": 0.5613,
+   "win_rate": 0.439,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,knight_sword,swordsman,swordsman,tank": {
+   "scale": 0.5614,
+   "win_rate": 0.435,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,knight_sword,swordsman,tank,tank": {
+   "scale": 0.612,
+   "win_rate": 0.417,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,knight_sword,tank,tank,tank": {
+   "scale": 0.6805,
+   "win_rate": 0.419,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,mage,mage,mage,mage": {
+   "scale": 0.6835,
+   "win_rate": 0.379,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,mage,mage,mage,swordsman": {
+   "scale": 0.6197,
+   "win_rate": 0.432,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,mage,mage,mage,tank": {
+   "scale": 0.66,
+   "win_rate": 0.364,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,mage,mage,swordsman,swordsman": {
+   "scale": 0.6073,
+   "win_rate": 0.403,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,mage,mage,swordsman,tank": {
+   "scale": 0.621,
+   "win_rate": 0.394,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,mage,mage,tank,tank": {
+   "scale": 0.6371,
+   "win_rate": 0.412,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,mage,swordsman,swordsman,swordsman": {
+   "scale": 0.6098,
+   "win_rate": 0.439,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,mage,swordsman,swordsman,tank": {
+   "scale": 0.6225,
+   "win_rate": 0.423,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,mage,swordsman,tank,tank": {
+   "scale": 0.6627,
+   "win_rate": 0.417,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,mage,tank,tank,tank": {
+   "scale": 0.7069,
+   "win_rate": 0.393,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,swordsman,swordsman,swordsman,swordsman": {
+   "scale": 0.5531,
+   "win_rate": 0.398,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,swordsman,swordsman,swordsman,tank": {
+   "scale": 0.5572,
+   "win_rate": 0.385,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,swordsman,swordsman,tank,tank": {
+   "scale": 0.6218,
+   "win_rate": 0.378,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,swordsman,tank,tank,tank": {
+   "scale": 0.681,
+   "win_rate": 0.409,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "knight_sword,tank,tank,tank,tank": {
+   "scale": 0.7287,
+   "win_rate": 0.392,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "mage,mage,mage,mage,mage": {
+   "scale": 0.6753,
+   "win_rate": 0.4,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "mage,mage,mage,mage,swordsman": {
+   "scale": 0.7117,
+   "win_rate": 0.394,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "mage,mage,mage,mage,tank": {
+   "scale": 0.7761,
+   "win_rate": 0.383,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "mage,mage,mage,swordsman,swordsman": {
+   "scale": 0.6262,
+   "win_rate": 0.429,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "mage,mage,mage,swordsman,tank": {
+   "scale": 0.6664,
+   "win_rate": 0.389,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "mage,mage,mage,tank,tank": {
+   "scale": 0.681,
+   "win_rate": 0.413,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "mage,mage,swordsman,swordsman,swordsman": {
+   "scale": 0.5882,
+   "win_rate": 0.469,
+   "status": "OFF_TARGET_RECHECK",
+   "quality": "near"
+  },
+  "mage,mage,swordsman,swordsman,tank": {
+   "scale": 0.6211,
+   "win_rate": 0.386,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "mage,mage,swordsman,tank,tank": {
+   "scale": 0.666,
+   "win_rate": 0.384,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "mage,mage,tank,tank,tank": {
+   "scale": 0.6885,
+   "win_rate": 0.437,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "mage,swordsman,swordsman,swordsman,swordsman": {
+   "scale": 0.6009,
+   "win_rate": 0.361,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "mage,swordsman,swordsman,swordsman,tank": {
+   "scale": 0.6117,
+   "win_rate": 0.383,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "mage,swordsman,swordsman,tank,tank": {
+   "scale": 0.6258,
+   "win_rate": 0.444,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "mage,swordsman,tank,tank,tank": {
+   "scale": 0.6867,
+   "win_rate": 0.39,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "mage,tank,tank,tank,tank": {
+   "scale": 0.7361,
+   "win_rate": 0.388,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "swordsman,swordsman,swordsman,swordsman,swordsman": {
+   "scale": 0.5477,
+   "win_rate": 0.377,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "swordsman,swordsman,swordsman,swordsman,tank": {
+   "scale": 0.5534,
+   "win_rate": 0.393,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "swordsman,swordsman,swordsman,tank,tank": {
+   "scale": 0.6191,
+   "win_rate": 0.377,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "swordsman,swordsman,tank,tank,tank": {
+   "scale": 0.682,
+   "win_rate": 0.405,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "swordsman,tank,tank,tank,tank": {
+   "scale": 0.732,
+   "win_rate": 0.376,
+   "status": "LOCKED",
+   "quality": "good"
+  },
+  "tank,tank,tank,tank,tank": {
+   "scale": 0.763,
+   "win_rate": 0.355,
+   "status": "LOCKED",
+   "quality": "good"
+  }
+ }
+}
