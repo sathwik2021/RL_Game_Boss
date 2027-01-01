@@ -1,0 +1,306 @@
+# Inventory
+
+Missing entry files: []
+
+## Duplicate basenames
+
+## env/boss_env_phase6.py (3524 lines, sha1 61b7b35d94)
+- const L175: logger = logging.getLogger("boss_env")
+- const L177: _OBS_DEBUG = os.environ.get("OBS_DEBUG", "0") == "1"
+- BossAction L184-229
+- const L235: _DIAG = 1.0 / np.sqrt(2.0)
+- const L237: ACTION_VECTORS = {
+- const L267: ATTACK_MOVE_MULTIPLIERS: dict = {
+- const L317: BOSS_MOVE_SPECS: dict = {
+- const L339: ZONE_HEAD, ZONE_CHEST, ZONE_WAIST, ZONE_LEGS, ZONE_FEET = (
+- resolve_hitbox_zone L344-363
+- zone_damage_multiplier L366-373
+- is_back_hit L376-394
+- resolve_hit L397-411
+- PlayerRole L418-421
+- RoleStats L425-433
+- const L436: ROLE_STATS = {
+- const L448: PLAYER_OBS_SIZE = 9   # x, y, hp, is_tank, is_sword, is_mage, dist, rel_dx, rel_dy
+- const L480: N_SITH_NODES : int   = 4    # 4 timescales per player
+- const L481: SITH_K       : float = 2.0  # Post approximation degree
+- const L482: SITH_C       : float = 0.35 # log-spacing; τ = τ₀*(1+c)^i → [1, 1.35, 1.82, 2.46] steps
+- const L483: SITH_TAU0    : float = 1.0  # minimum timescale (1 step)
+- const L486: _SITH_TAUS   = np.array([SITH_TAU0 * (1.0 + SITH_C) ** i for i in range(N_SITH_NODES)])
+- const L487: _SITH_S      = SITH_K / _SITH_TAUS          # rates s_i = k/τ*_i
+- const L488: _SITH_ALPHA  = np.exp(-_SITH_S)             # discrete decay per step; shape (N_SITH_NODES,)
+- const L495: OBS_BOSS_HP       = 0
+- const L496: OBS_PHASE         = 1
+- const L497: OBS_BOSS_X        = 2
+- const L498: OBS_BOSS_Y        = 3
+- const L499: OBS_TARGET_IDX    = 4
+- const L501: OBS_PLAYERS_START = 5
+- const L502: OBS_ACTION_START  = OBS_PLAYERS_START + 5 * PLAYER_OBS_SIZE   # = 50
+- const L504: OBS_COOLDOWN      = OBS_ACTION_START + len(BossAction)         # = 70  (was 69; +1 action)
+- const L505: OBS_THREAT_START  = OBS_COOLDOWN + 1                           # = 71
+- const L506: OBS_RECENCY_START = OBS_THREAT_START + 5                       # = 76
+- const L508: OBS_DODGE_CD      = OBS_RECENCY_START + 5                      # = 81
+- const L509: OBS_BLOCK_ACTIVE  = OBS_DODGE_CD + 1                           # = 82
+- const L510: OBS_PARRY_WINDOW  = OBS_BLOCK_ACTIVE + 1                       # = 83
+- const L511: OBS_STAMINA       = OBS_PARRY_WINDOW + 1                       # = 84
+- const L513: OBS_PHASE_PROGRESS = OBS_STAMINA + 1                           # = 85
+- const L514: OBS_IN_RANGE_NORM  = OBS_PHASE_PROGRESS + 1                    # = 86
+- const L517: OBS_SITH_START     = OBS_IN_RANGE_NORM + 1                     # = 87  [87..106]
+- const L518: OBS_VELOCITY_START = OBS_SITH_START + N_SITH_NODES * 5         # = 107 [107..116]
+- const L519: OBS_LASTMOVE_START = OBS_VELOCITY_START + 2 * 5                # = 117 [117..126]
+- const L520: OBS_MARK_START     = OBS_LASTMOVE_START + 2 * 5                # = 127 [127..130]
+- const L521: OBS_PRED_START     = OBS_MARK_START + 4                        # = 131 [131..140]
+- const L523: N_BASE_OBS = 5
+- const L533: _LEGACY_BOSS_MECHANICS = os.environ.get("BOSS_LEGACY_MECHANICS", "0") == "1"
+- Config L537-816
+  - __post_init__ L787-816
+- const L819: cfg = Config()
+- const L822: _MAX_DODGE_CD : int = max(cfg.PHASE1_DODGE_CD, cfg.PHASE2_DODGE_CD, cfg.PHASE3_DODGE_CD)
+- SITHBuffer L829-861
+  - __init__ L845-846
+  - reset L848-849
+  - update L851-853
+  - read L855-861
+- const L875: _RL_ACTION_BUCKET: dict["PlayerRole", dict[int, str]] = {
+- const L921: _RL_ACTION_BUCKET_BY_ARCHETYPE: dict[str, dict[int, str]] = {
+- const L990: _RL_DEBUG_CALL_COUNT: int = 0
+- const L991: _RL_DEBUG_MAX:        int = 0   # disabled — set to N to re-enable for N calls
+- PartyPlayer L998-1321
+  - __init__ L1004-1036
+  - reset L1038-1058
+  - skill_ready L1061-1062
+  - use_skill L1064-1065
+  - tick_skill L1067-1069
+  - tick_defenses L1071-1088
+  - skill_cd_normalized L1091-1094
+  - get_distance_to L1096-1097
+  - _move_toward L1099-1110
+  - _move_away L1112-1124
+  - _update_velocity L1126-1134
+  - take_damage L1136-1139
+  - act L1141-1296
+  - is_alive L1299-1300
+  - hp_normalized L1303-1304
+  - x_normalized L1307-1308
+  - y_normalized L1311-1312
+  - predicted_next_x L1315-1317
+  - predicted_next_y L1320-1321
+- BossEnv L1328-2958
+  - __init__ L1351-1418
+  - _reset_episode_stats L1420-1461
+  - boss_max_hp L1466-1467
+  - current_attack_damage L1470-1476
+  - current_attack_cooldown L1479-1482
+  - max_possible_cooldown L1485-1488
+  - current_boss_speed L1491-1494
+  - current_dodge_cooldown L1497-1500
+  - current_parry_counter_dmg L1503-1506
+  - current_stamina_cost_dodge L1509-1513
+  - current_stamina_cost_parry L1516-1520
+  - current_inactivity_threshold L1523-1526
+  - phase_progress L1529-1545
+  - engagement_zone L1548-1549
+  - composure L1552-1555
+  - alive_players L1558-1559
+  - target L1562-1570
+  - distance_to L1572-1573
+  - nearest_alive_distance L1575-1579
+  - _count_players_in_range L1581-1585
+  - _auto_retarget L1587-1592
+  - _get_obs L1596-1727
+  - _get_info L1729-1793
+  - action_masks L1797-1853
+  - _tick_cooldowns L1857-1906
+  - _process_parry_expiry L1908-1914
+  - _regen_stamina L1916-1927
+  - _tick_delayed_attack L1929-1985
+  - _update_sith_buffers L1987-1998
+  - _quantize_direction L2003-2013
+  - _record_dodge_direction L2015-2024
+  - _has_dodge_habit L2026-2030
+  - _phase3_band_value L2032-2043
+  - _execute_boss_strike L2045-2244
+  - _process_boss_action L2246-2504
+  - _process_party_actions L2508-2597
+  - _tick_taunt L2599-2608
+  - _engagement_penalty L2610-2615
+  - _survival_reward L2617-2622
+  - _proximity_reward L2624-2628
+  - _inactivity_penalty L2630-2636
+  - _stamina_depleted_penalty L2638-2641
+  - _update_phase L2643-2664
+  - _calculate_termination L2666-2675
+  - reset L2679-2798
+  - step L2802-2885
+  - render L2889-2955
+  - close L2957-2958
+- run_validation L2976-3178
+- run_training L3185-3482
+- RNG L1010: rng    : Optional[np.random.Generator] = None,
+- RNG L1019: self.rng    = rng if rng is not None else np.random.default_rng()
+- RNG L1038: def reset(self, x: float, y: float, rng: Optional[np.random.Generator] = None) -> None:
+- RNG L1057: if rng is not None:
+- RNG L1058: self.rng = rng
+- RNG L1265: if self.rng.random() < self.cfg.PLAYER_RANDOM_CHANCE:
+- RNG L1266: intent = str(self.rng.choice(["attack", "move_to"]))
+- RNG L2178: if phase_through_chance > 0.0 and float(self.np_random.random()) < phase_through_chance:
+- RNG L2368: angle = float(self.np_random.uniform(0, 2 * np.pi))
+- RNG L2473: angle = float(self.np_random.uniform(0, 2 * np.pi))
+- RNG L2488: self.boss_x = float(self.np_random.uniform(margin, size - margin))
+- RNG L2489: self.boss_y = float(self.np_random.uniform(margin, size - margin))
+- RNG L2490: self.boss_z = float(self.np_random.uniform(0.0, self.cfg.ARENA_HEIGHT))
+- RNG L2697: self.boss_x = float(self.np_random.uniform(margin, size - margin))
+- RNG L2698: self.boss_y = float(self.np_random.uniform(margin, size - margin))
+- RNG L2704: n_players = int(self.np_random.integers(
+- RNG L2716: role = PlayerRole(int(self.np_random.integers(0, len(PlayerRole))))
+- RNG L2717: player_rng = np.random.default_rng(self.np_random.integers(0, 2 ** 31))
+- RNG L2722: angle = float(self.np_random.uniform(0.0, 2.0 * np.pi))
+- RNG L2724: bias  = float(self.np_random.uniform(-np.pi / 3, np.pi / 3))
+- RNG L2726: dist_r = float(self.np_random.uniform(
+- RNG L2743: angle = float(self.np_random.uniform(0.0, 2.0 * np.pi))
+- RNG L2754: role=role, x=px, y=py, config=self.cfg, rng=player_rng
+- RNG L3087: env.step(env.action_space.sample())
+- RNG L3099: act   = int(env.np_random.choice(valid))
+- RNG L3140: act   = int(env.np_random.choice(valid))
+- RNG L3150: _, _, _, _, info = env.step(env.action_space.sample())
+- RNG L3164: act   = int(env.np_random.choice(valid))
+- ENV L177: _OBS_DEBUG = os.environ.get("OBS_DEBUG", "0") == "1"
+- ENV L533: _LEGACY_BOSS_MECHANICS = os.environ.get("BOSS_LEGACY_MECHANICS", "0") == "1"
+- ENV L757: PLAYER_OBS_DEFENSE_INFO     : bool  = field(default_factory=lambda: os.environ.get("PLAYER_DEFENSE_OBS", "1") != "0")
+- ENV L3507: os.environ["PYTHONUNBUFFERED"] = "1"
+
+## env/boss_fight_parallel_env.py (778 lines, sha1 e0101c5ea6)
+- const L122: ARCHETYPES: Dict[str, int] = {
+- const L131: ARCHETYPE_NAMES: List[str] = list(ARCHETYPES.keys())
+- const L132: MAX_SKILLS: int = max(ARCHETYPES.values())  # 13
+- const L134: ARCHETYPE_TO_ENGINE_ROLE: Dict[str, PlayerRole] = {
+- const L145: PHASE6_OBS_SIZE : int = 160   # was 157; +3 for phase-3 boss moves (stage 4d)
+- const L146: BOSS_OBS_SIZE   : int = PHASE6_OBS_SIZE + 3 + 1  # [160]=streak_active [161]=sword_arm [162]=streak_
+- const L147: PLAYER_OBS_SIZE_NEW : int = 57                 # player obs (unchanged size — z/vz/boss_z reuse rese
+- const L149: N_PLAYERS = 5
+- const L153: _MAX_PLAYER_SPEED: float = 7.0
+- const L156: ALLY_OBS_START     : int = 25   # start of ally block (was start of dead zone)
+- const L157: ALLY_OBS_PER_SLOT  : int = 5    # hp_norm, rel_dx, rel_dy, alive, archetype_id_norm
+- const L158: MAX_ALLIES         : int = 4    # up to 4 other party members (5-player max party)
+- const L159: ALLY_OBS_END       : int = ALLY_OBS_START + ALLY_OBS_PER_SLOT * MAX_ALLIES  # 45
+- DisarmTracker L166-236
+  - reset L189-200
+  - update L202-232
+  - parry_streak_active L235-236
+- BossFightParallelEnv L240-704
+  - __init__ L260-311
+  - observation_space L316-319
+  - action_space L321-335
+  - true_action_space L337-341
+  - action_masks L343-354
+  - reset L359-406
+  - step L411-519
+  - _build_all_obs L524-531
+  - _build_boss_obs L533-541
+  - _build_player_obs L543-675
+  - _update_hitbox L680-680
+  - _update_mage_queue L681-681
+  - _update_composure L682-682
+  - _update_sword L683-683
+  - render L688-701
+  - close L703-704
+- make_env L710-711
+- RNG L366: rng    = np.random.default_rng(seed)
+- RNG L367: chosen = rng.choice(len(ARCHETYPE_NAMES), size=self.n_players, replace=True)
+- RNG L377: self._slot_archetype["player_0"] = rng.choice(melee_options)
+- RNG L760: actions = {a: env.action_space(a).sample() for a in env.agents}
+
+## policy/melee_policy.py (509 lines, sha1 cb4dc5b26d)
+- TankAction L74-86
+- SwordsmanAction L89-100
+- KnightSwordAction L103-115
+- KnightSpearAction L118-130
+- ArcherAction L133-152
+- const L159: MELEE_ARCHETYPES: list[str] = ["tank", "swordsman", "knight_sword", "knight_spear", "archer"]
+- const L161: MELEE_ACTION_SIZES: dict[str, int] = {
+- const L171: MELEE_ARCHETYPE_IDX: dict[str, int] = {
+- const L181: OBS16_TO_ARCHETYPE: dict[int, str] = {
+- const L187: MAX_MELEE_ACTIONS: int = max(MELEE_ACTION_SIZES.values())  # 12
+- MeleeSharedTrunk L194-215
+  - __init__ L204-212
+  - forward L214-215
+- MeleePolicy L222-509
+  - __init__ L242-257
+  - _build L263-301
+  - _get_archetype_idx_from_obs L307-320
+  - _get_action_logits L322-368
+  - _build_distribution_from_logits L374-416
+  - forward L422-448
+  - evaluate_actions L450-469
+  - get_distribution L471-482
+  - predict_values L484-487
+  - _predict L493-509
+
+## deploy/export_onnx.py (223 lines, sha1 0ab522552a)
+- const L26: PAD_LOGIT = -1.0e4     # same value the policy's nan_to_num gives to -inf padding
+- const L27: MASK_LOGIT = -1.0e8    # MaskableCategorical masking value
+- PlayerExport L31-61
+  - __init__ L35-38
+  - _features L40-46
+  - forward L48-61
+- BossExport L64-76
+  - __init__ L65-67
+  - forward L69-76
+- collect_samples L80-111
+- torch_truth L115-117
+- export L120-128
+- ort_run L131-135
+- main L138-219
+- RNG L86: rng = np.random.default_rng(0)
+- RNG L100: acts[a] = int(rng.choice(np.where(m)[0]))
+- RNG L107: acts[a] = int(rng.integers(0, MAX_MELEE_ACTIONS))
+
+## policy/policies.py (611 lines, sha1 023c7e5c16)
+- RecurrentActorCriticPolicy L21-431
+  - __init__ L63-147
+  - _build_mlp_extractor L149-159
+  - _process_sequence L162-210
+  - forward L212-257
+  - get_distribution L259-278
+  - predict_values L280-308
+  - evaluate_actions L310-345
+  - _predict L347-365
+  - predict L367-431
+- RecurrentActorCriticCnnPolicy L434-521
+  - __init__ L473-521
+- RecurrentMultiInputActorCriticPolicy L524-611
+  - __init__ L563-611
+
+## policy/type_aliases.py (33 lines, sha1 5cc81372fc)
+- RNNStates L7-9
+- RecurrentRolloutBufferSamples L12-21
+- RecurrentDictRolloutBufferSamples L24-33
+
+## env/boss_training_envs.py (220 lines, sha1 758118fe5d)
+- _DummyMeleeEnv L30-53
+  - __init__ L35-44
+  - action_masks L46-47
+  - reset L49-50
+  - step L52-53
+- load_melee_checkpoint L56-69
+- _padded_mask L72-75
+- _force_composition L78-88
+- BossOnlyEnv L91-191
+  - __init__ L101-119
+  - __getstate__ L133-134
+  - __setstate__ L136-137
+  - action_masks L139-140
+  - _sample_composition L142-143
+  - reset L145-151
+  - step L153-185
+  - render L187-188
+  - close L190-191
+- const L194: _MONITOR_INFO_KEYWORDS = (
+- build_boss_env L205-211
+- make_boss_env_fn L214-220
+- RNG L110: self._rng = np.random.default_rng(seed)
+- RNG L143: return tuple(self._rng.choice(self._archetype_pool, size=5, replace=True))
+
+## env/train_boss_phase3.py (301 lines, sha1 82d39fa0f3)
+- _parse_args L71-98
+- load_boss_checkpoint L101-145
+- main L151-297
