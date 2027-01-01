@@ -1,0 +1,665 @@
+{
+ "action_vectors": {
+  "MOVE_DOWN": [
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "MOVE_E": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "MOVE_N": [
+   0.0,
+   1.0,
+   0.0
+  ],
+  "MOVE_NE": [
+   0.7071067811865475,
+   0.7071067811865475,
+   0.0
+  ],
+  "MOVE_NW": [
+   -0.7071067811865475,
+   0.7071067811865475,
+   0.0
+  ],
+  "MOVE_S": [
+   0.0,
+   -1.0,
+   0.0
+  ],
+  "MOVE_SE": [
+   0.7071067811865475,
+   -0.7071067811865475,
+   0.0
+  ],
+  "MOVE_SW": [
+   -0.7071067811865475,
+   -0.7071067811865475,
+   0.0
+  ],
+  "MOVE_UP": [
+   0.0,
+   0.0,
+   1.0
+  ],
+  "MOVE_W": [
+   -1.0,
+   0.0,
+   0.0
+  ]
+ },
+ "archetype_order": [
+  "tank",
+  "swordsman",
+  "archer",
+  "knight_sword",
+  "knight_spear",
+  "priest",
+  "mage"
+ ],
+ "archetype_role": {
+  "archer": "SWORDSMAN",
+  "knight_spear": "SWORDSMAN",
+  "knight_sword": "SWORDSMAN",
+  "mage": "MAGE",
+  "priest": "TANK",
+  "swordsman": "SWORDSMAN",
+  "tank": "TANK"
+ },
+ "archetypes_action_count": {
+  "archer": 11,
+  "knight_spear": 12,
+  "knight_sword": 12,
+  "mage": 13,
+  "priest": 12,
+  "swordsman": 11,
+  "tank": 12
+ },
+ "attack_move_multipliers[dmg,range]": {
+  "knight_spear|0": [
+   0.8,
+   1.3
+  ],
+  "knight_spear|1": [
+   1.6,
+   1.2
+  ],
+  "knight_spear|11": [
+   1.1,
+   1.5
+  ],
+  "knight_spear|2": [
+   0.7,
+   1.0
+  ],
+  "knight_spear|7": [
+   1.0,
+   1.1
+  ],
+  "knight_spear|8": [
+   1.2,
+   1.0
+  ],
+  "knight_sword|0": [
+   0.7,
+   1.0
+  ],
+  "knight_sword|1": [
+   1.5,
+   1.0
+  ],
+  "knight_sword|10": [
+   1.2,
+   1.0
+  ],
+  "knight_sword|2": [
+   1.0,
+   1.4
+  ],
+  "knight_sword|3": [
+   0.8,
+   1.0
+  ],
+  "knight_sword|4": [
+   1.1,
+   0.7
+  ],
+  "knight_sword|6": [
+   1.0,
+   1.6
+  ],
+  "knight_sword|8": [
+   0.5,
+   1.0
+  ],
+  "knight_sword|9": [
+   0.3,
+   1.0
+  ],
+  "swordsman|0": [
+   0.9,
+   1.0
+  ],
+  "swordsman|1": [
+   1.0,
+   1.4
+  ],
+  "swordsman|2": [
+   1.3,
+   1.0
+  ],
+  "swordsman|7": [
+   1.1,
+   1.1
+  ],
+  "swordsman|8": [
+   0.6,
+   1.0
+  ],
+  "swordsman|9": [
+   1.5,
+   0.9
+  ],
+  "tank|0": [
+   0.8,
+   0.8
+  ],
+  "tank|1": [
+   1.2,
+   1.0
+  ],
+  "tank|10": [
+   1.4,
+   0.8
+  ],
+  "tank|11": [
+   1.7,
+   1.0
+  ],
+  "tank|2": [
+   1.6,
+   1.0
+  ],
+  "tank|7": [
+   1.0,
+   1.0
+  ],
+  "tank|8": [
+   0.4,
+   1.0
+  ]
+ },
+ "boss_actions": {
+  "ATTACK": 0,
+  "AURA_ACTIVATE": 34,
+  "AURA_SLASH": 35,
+  "BIND": 29,
+  "BLOCK": 17,
+  "DASH_ATTACK": 30,
+  "DELAYED_ATTACK": 19,
+  "DIMENSIONAL_REPOSITION": 37,
+  "DIMENSIONAL_SLASH": 33,
+  "DODGE": 16,
+  "HABIT_PUNISH": 32,
+  "HALF_SWORD": 28,
+  "HEAVY_SLASH": 23,
+  "HYPERPLANE_SLASH": 38,
+  "LIGHT_SLASH": 22,
+  "MORDHAU_STRIKE": 26,
+  "MOVE_DOWN": 21,
+  "MOVE_E": 3,
+  "MOVE_N": 1,
+  "MOVE_NE": 5,
+  "MOVE_NW": 6,
+  "MOVE_S": 2,
+  "MOVE_SE": 7,
+  "MOVE_SW": 8,
+  "MOVE_UP": 20,
+  "MOVE_W": 4,
+  "PARRY": 18,
+  "PHANTOM_READ": 31,
+  "POMMEL_STRIKE": 27,
+  "SWEEP": 25,
+  "TARGET_0": 9,
+  "TARGET_1": 10,
+  "TARGET_2": 11,
+  "TARGET_3": 12,
+  "TARGET_4": 13,
+  "TARGET_CLOSEST": 14,
+  "TARGET_LOWEST_HP": 15,
+  "THRUST": 24,
+  "W_SHIFT": 36
+ },
+ "boss_move_specs[dmg,range,ignore_block,stagger,knockback,multi]": {
+  "BIND": [
+   0.5,
+   0.7,
+   false,
+   0,
+   8.0,
+   false
+  ],
+  "DASH_ATTACK": [
+   1.0,
+   1.8,
+   false,
+   0,
+   0.0,
+   false
+  ],
+  "HALF_SWORD": [
+   1.0,
+   0.6,
+   true,
+   0,
+   0.0,
+   false
+  ],
+  "HEAVY_SLASH": [
+   1.6,
+   1.0,
+   false,
+   0,
+   0.0,
+   false
+  ],
+  "LIGHT_SLASH": [
+   0.7,
+   1.0,
+   false,
+   0,
+   0.0,
+   false
+  ],
+  "MORDHAU_STRIKE": [
+   1.5,
+   0.8,
+   false,
+   4,
+   0.0,
+   false
+  ],
+  "POMMEL_STRIKE": [
+   0.7,
+   0.5,
+   false,
+   2,
+   0.0,
+   false
+  ],
+  "SWEEP": [
+   0.6,
+   1.0,
+   false,
+   0,
+   0.0,
+   true
+  ],
+  "THRUST": [
+   1.0,
+   1.5,
+   false,
+   0,
+   0.0,
+   false
+  ]
+ },
+ "boss_obs_offsets": {
+  "OBS_ACTION_START": 50,
+  "OBS_BLOCK_ACTIVE": 101,
+  "OBS_BOSS_HP": 0,
+  "OBS_BOSS_X": 2,
+  "OBS_BOSS_Y": 3,
+  "OBS_COOLDOWN": 89,
+  "OBS_DODGE_CD": 100,
+  "OBS_IN_RANGE_NORM": 105,
+  "OBS_LASTMOVE_START": 136,
+  "OBS_MARK_START": 146,
+  "OBS_PARRY_WINDOW": 102,
+  "OBS_PHASE": 1,
+  "OBS_PHASE_PROGRESS": 104,
+  "OBS_PLAYERS_START": 5,
+  "OBS_PRED_START": 150,
+  "OBS_RECENCY_START": 95,
+  "OBS_SITH_START": 106,
+  "OBS_STAMINA": 103,
+  "OBS_TARGET_IDX": 4,
+  "OBS_THREAT_START": 90,
+  "OBS_VELOCITY_START": 126
+ },
+ "boss_obs_size": 164,
+ "config": {
+  "ARENA_HEIGHT": 40.0,
+  "ARENA_SIZE": 100.0,
+  "AURA_DMG_BONUS": 0.2,
+  "AURA_DURATION": 6,
+  "AURA_NO_REFRESH": true,
+  "AURA_RANGE_BONUS": 0.3,
+  "AURA_SLASH_DMG_MULT": 1.6,
+  "AURA_SLASH_RANGE_MULT": 1.2,
+  "BLOCK_DAMAGE_REDUCTION": 0.6,
+  "BLOCK_DURATION": 6,
+  "BOSS_ATTACK_RANGE": 15.0,
+  "BOSS_MAX_HP": 500.0,
+  "BOSS_MAX_PHASE": 3,
+  "BOSS_MAX_STAMINA": 100.0,
+  "BOSS_MIN_PHASE": 1,
+  "BOSS_SPEED": 8.0,
+  "BOSS_STANDING_HEIGHT": 3.0,
+  "DELAY_ATTACK_DMG": 60.0,
+  "DELAY_FUSE": 4,
+  "DELAY_RADIUS": 12.0,
+  "DELAY_STAMINA_COST": 15.0,
+  "DIMENSIONAL_REPOSITION_STAMINA_COST": 20.0,
+  "DIMENSIONAL_SLASH_DMG_MULT": 1.3,
+  "DIMENSIONAL_SLASH_RANGE_MULT": 1.0,
+  "DISARM_DAMAGE_MULT": 0.5,
+  "DISARM_REARM_STEPS": 10,
+  "DODGE_COOLDOWN": 8,
+  "DODGE_DISTANCE": 20.0,
+  "DODGE_IFRAMES": 2,
+  "ENGAGEMENT_MULTIPLIER": 2.0,
+  "EVAL_SEEDS": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "HABIT_PUNISH_DMG_MULT": 1.2,
+  "HABIT_PUNISH_RANGE_MULT": 1.0,
+  "HYPERPLANE_SLASH_DMG_MULT": 1.4,
+  "HYPERPLANE_SLASH_RANGE_MULT": 1.0,
+  "HYPERPLANE_SLASH_Z_TOLERANCE": 5.0,
+  "INACTIVITY_THRESHOLD": 20,
+  "INTANGIBLE_CANCEL_ON_STRIKE": true,
+  "MAGE_KITE_THRESHOLD": 0.75,
+  "MAX_PLAYERS": 5,
+  "MAX_START_DIST": 60.0,
+  "MAX_STEPS": 200,
+  "MIN_PLAYERS": 1,
+  "MIN_START_DIST": 20.0,
+  "OBS_SIZE": 160,
+  "PARRY_COOLDOWN": 12,
+  "PARRY_COUNTER_DMG": 30.0,
+  "PARRY_WINDOW": 3,
+  "PHANTOM_READ_LEAD_STEPS": 3,
+  "PHASE1_ATTACK_DMG": 25.0,
+  "PHASE1_COOLDOWN": 2,
+  "PHASE1_DODGE_CD": 8,
+  "PHASE1_INACTIVITY": 20,
+  "PHASE1_SPEED": 8.0,
+  "PHASE2_ATTACK_DMG": 32.0,
+  "PHASE2_COOLDOWN": 1,
+  "PHASE2_DODGE_CD": 6,
+  "PHASE2_INACTIVITY": 15,
+  "PHASE2_PARRY_COUNTER_DMG": 35.0,
+  "PHASE2_REGEN_BONUS": 2.0,
+  "PHASE2_SPEED": 9.0,
+  "PHASE2_THRESHOLD": 0.5,
+  "PHASE3_ATTACK_DMG": 44.0,
+  "PHASE3_COOLDOWN": 1,
+  "PHASE3_DODGE_CD": 4,
+  "PHASE3_INACTIVITY": 10,
+  "PHASE3_PARRY_COUNTER_DMG": 45.0,
+  "PHASE3_REGEN_BONUS": 2.0,
+  "PHASE3_SPEED": 10.0,
+  "PHASE3_STAMINA_COST_MULT": 0.85,
+  "PHASE3_THRESHOLD": 0.2,
+  "PHASE_SHIFT_DURATION": 2,
+  "PHASE_SHIFT_REPOSITION_DIST": 15.0,
+  "PHASE_THROUGH_BANDS": [
+   [
+    0.15,
+    0.2
+   ],
+   [
+    0.1,
+    0.4
+   ],
+   [
+    0.05,
+    0.6
+   ],
+   [
+    0.0,
+    0.8
+   ]
+  ],
+  "PLAYER_BLOCK_COOLDOWN": 4,
+  "PLAYER_BLOCK_DAMAGE_REDUCTION": 0.6,
+  "PLAYER_BLOCK_DURATION": 6,
+  "PLAYER_DODGE_COOLDOWN": 8,
+  "PLAYER_DODGE_IFRAMES": 2,
+  "PLAYER_OBS_DEFENSE_INFO": false,
+  "PLAYER_PARRY_COOLDOWN": 12,
+  "PLAYER_PARRY_COUNTER_DMG": 25.0,
+  "PLAYER_PARRY_WINDOW": 3,
+  "PLAYER_RANDOM_CHANCE": 0.1,
+  "PLAYER_REWARD_DAMAGE_TAKEN": 0.0,
+  "PLAYER_REWARD_DEATH": 0.0,
+  "PLAYER_REWARD_DODGE": 0.0,
+  "PLAYER_REWARD_PARRY": 0.0,
+  "PLAYER_STANDING_HEIGHT": 2.0,
+  "REWARD_APPROACH_SCALE": 0.01,
+  "REWARD_ATTACK_LOW_HP": 0.03,
+  "REWARD_BLOCK_ABSORB_SCALE": 0.02,
+  "REWARD_BOSS_DIES": -15.0,
+  "REWARD_DEAL_DAMAGE": 0.05,
+  "REWARD_DELAY_HIT": 0.5,
+  "REWARD_DELAY_NO_TARGET": -0.1,
+  "REWARD_DODGE_SUCCESS": 0.3,
+  "REWARD_ENTER_PHASE2": 0.2,
+  "REWARD_ENTER_PHASE3": 0.4,
+  "REWARD_GOT_PARRIED": -1.0,
+  "REWARD_INACTIVITY": -0.5,
+  "REWARD_INVALID_TARGET": -0.2,
+  "REWARD_IN_ATTACK_RANGE": 0.02,
+  "REWARD_KILL_PLAYER": 15.0,
+  "REWARD_KILL_PRESSURE_SCALE": 0.05,
+  "REWARD_MISSED_ATTACK": -0.3,
+  "REWARD_PARRY_SUCCESS": 2.0,
+  "REWARD_PARRY_WHIFF": -0.15,
+  "REWARD_PHASE_PROGRESS_SHAPING": 0.001,
+  "REWARD_PRESSURE": 0.005,
+  "REWARD_SQUISHY_MAGE": 0.15,
+  "REWARD_SQUISHY_SWORDSMAN": 0.07,
+  "REWARD_STAMINA_DEPLETED": -0.1,
+  "REWARD_STEP_ALIVE": 0.01,
+  "REWARD_SURVIVAL_BONUS": 0.001,
+  "REWARD_TAKE_DAMAGE": -0.05,
+  "REWARD_TANK_TUNNEL": -0.04,
+  "REWARD_TARGET_PRIORITY": 0.05,
+  "REWARD_TOO_FAR": -0.05,
+  "REWARD_TRUNCATION": -3.0,
+  "REWARD_WALL_HIT": -0.05,
+  "SPLIT_DAMAGE_BANDS": [
+   [
+    0.15,
+    0.2
+   ],
+   [
+    0.1,
+    0.35
+   ],
+   [
+    0.05,
+    0.5
+   ],
+   [
+    0.0,
+    0.65
+   ]
+  ],
+  "STAMINA_COST_BLOCK": 3.0,
+  "STAMINA_COST_DODGE": 30.0,
+  "STAMINA_COST_PARRY": 20.0,
+  "STAMINA_REGEN": 4.0,
+  "START_MARGIN": 15.0,
+  "STRIKE_HEIGHT_FRAC": 0.7,
+  "UTILITY_ACTIONS_RESET_IDLE_TIMER": false,
+  "W_SHIFT_COOLDOWN": 15,
+  "W_SHIFT_DURATION": 3,
+  "W_SHIFT_INVOLUNTARY_COOLDOWN": 15,
+  "W_SHIFT_INVOLUNTARY_HP_FRAC": 0.05,
+  "W_SHIFT_REPOSITION_DIST": 15.0,
+  "ZONE_BACKHIT_MULT": 1.5,
+  "ZONE_CHEST_BAND": 0.6,
+  "ZONE_CHEST_MULT": 1.0,
+  "ZONE_FEET_MULT": 0.6,
+  "ZONE_HEAD_BAND": 0.85,
+  "ZONE_HEAD_MULT": 2.0,
+  "ZONE_LEGS_BAND": 0.15,
+  "ZONE_LEGS_MULT": 0.7,
+  "ZONE_WAIST_BAND": 0.4,
+  "ZONE_WAIST_MULT": 0.85
+ },
+ "max_dodge_cd": 8,
+ "max_player_speed": 7.0,
+ "player_buckets": {
+  "archer": {
+   "0": "ATTACK",
+   "1": "ATTACK",
+   "10": "ATTACK",
+   "2": "ATTACK",
+   "3": "ATTACK",
+   "4": "ATTACK",
+   "5": "ATTACK",
+   "6": "DODGE",
+   "7": "ATTACK",
+   "8": "ATTACK",
+   "9": "ATTACK"
+  },
+  "knight_spear": {
+   "0": "ATTACK",
+   "1": "ATTACK",
+   "10": "MOVE_TOWARD",
+   "11": "ATTACK",
+   "2": "ATTACK",
+   "3": "DODGE",
+   "4": "PARRY",
+   "5": "MOVE_TOWARD",
+   "6": "BLOCK",
+   "7": "ATTACK",
+   "8": "ATTACK",
+   "9": "SKILL"
+  },
+  "knight_sword": {
+   "0": "ATTACK",
+   "1": "ATTACK",
+   "10": "ATTACK",
+   "11": "PARRY",
+   "2": "ATTACK",
+   "3": "ATTACK",
+   "4": "ATTACK",
+   "5": "MOVE_TOWARD",
+   "6": "ATTACK",
+   "7": "SKILL",
+   "8": "ATTACK",
+   "9": "ATTACK"
+  },
+  "mage": {
+   "0": "ATTACK",
+   "1": "ATTACK",
+   "10": "ATTACK",
+   "11": "ATTACK",
+   "12": "ATTACK",
+   "2": "ATTACK",
+   "3": "ATTACK",
+   "4": "ATTACK",
+   "5": "ATTACK",
+   "6": "ATTACK",
+   "7": "ATTACK",
+   "8": "ATTACK",
+   "9": "ATTACK"
+  },
+  "priest": {
+   "0": "MOVE_TOWARD",
+   "1": "MOVE_TOWARD",
+   "10": "MOVE_TOWARD",
+   "11": "MOVE_TOWARD",
+   "2": "MOVE_TOWARD",
+   "3": "MOVE_TOWARD",
+   "4": "MOVE_TOWARD",
+   "5": "MOVE_TOWARD",
+   "6": "MOVE_TOWARD",
+   "7": "MOVE_TOWARD",
+   "8": "MOVE_TOWARD",
+   "9": "MOVE_TOWARD"
+  },
+  "swordsman": {
+   "0": "ATTACK",
+   "1": "ATTACK",
+   "10": "MOVE_TOWARD",
+   "2": "ATTACK",
+   "3": "MOVE_TOWARD",
+   "4": "PARRY",
+   "5": "DODGE",
+   "6": "SKILL",
+   "7": "ATTACK",
+   "8": "ATTACK",
+   "9": "ATTACK"
+  },
+  "tank": {
+   "0": "ATTACK",
+   "1": "ATTACK",
+   "10": "ATTACK",
+   "11": "ATTACK",
+   "2": "ATTACK",
+   "3": "SKILL",
+   "4": "MOVE_TOWARD",
+   "5": "BLOCK",
+   "6": "PARRY",
+   "7": "ATTACK",
+   "8": "ATTACK",
+   "9": "MOVE_TOWARD"
+  }
+ },
+ "player_obs_size": 57,
+ "role_stats": {
+  "MAGE": {
+   "armor_reduction": 0.0,
+   "attack_dmg": 20.0,
+   "attack_range": 25.0,
+   "max_hp": 70.0,
+   "skill_cooldown": 20,
+   "skill_dmg": 28.0,
+   "speed": 7.0,
+   "taunt_duration": 0
+  },
+  "SWORDSMAN": {
+   "armor_reduction": 0.0,
+   "attack_dmg": 14.0,
+   "attack_range": 12.0,
+   "max_hp": 120.0,
+   "skill_cooldown": 18,
+   "skill_dmg": 20.0,
+   "speed": 6.0,
+   "taunt_duration": 0
+  },
+  "TANK": {
+   "armor_reduction": 0.32,
+   "attack_dmg": 8.0,
+   "attack_range": 12.0,
+   "max_hp": 200.0,
+   "skill_cooldown": 25,
+   "skill_dmg": 0.0,
+   "speed": 4.0,
+   "taunt_duration": 4
+  }
+ },
+ "sith_alpha": [
+  0.1353352832366127,
+  0.22730069704883135,
+  0.33373978049163083,
+  0.44357684854404156
+ ]
+}
