@@ -129,6 +129,13 @@ def episode(mode, combo, scale, seed, boss, players):
         tape.clear()
     return ep
 
+def same(a, b, tol=1e-9):
+    """ints, bools, strings exact; floats within tol (last-bit differences occur between platforms)."""
+    if isinstance(a, dict): return isinstance(b, dict) and a.keys() == b.keys() and all(same(a[k], b[k]) for k in a)
+    if isinstance(a, list): return isinstance(b, list) and len(a) == len(b) and all(map(same, a, b))
+    if isinstance(a, float) or isinstance(b, float): return abs(a - b) <= tol
+    return a == b
+
 def record():
     table = json.load(open(os.path.join(ROOT, "calibration", "boss_scale_lookup.json")))["table"]
     keys = sorted(table)
@@ -191,7 +198,7 @@ def verify():
             o = {"boss": env._build_boss_obs()}
             o.update({"player_%d" % i: env._build_player_obs("player_%d" % i) for i in range(5)})
             diff = [k for k in o if o[k].tolist() != step["obs"][k]]
-            if tape or diff or snapshot(env) != step["state"]:
+            if tape or diff or not same(snapshot(env), step["state"]):
                 print("MISMATCH", name, "step", t, "obs", diff, "unused draws", len(tape)); bad += 1; break
     print("verified", len(files), "mismatched", bad)
     sys.exit(1 if bad or not files else 0)
